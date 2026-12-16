@@ -1,0 +1,16 @@
+{
+ "name": "Jasná run planner",
+ "short_name": "Jasná",
+ "description": "Live ski-day planner for Jasná Nízke Tatry with GPS.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#0b2a5b",
+ "theme_color": "#0b2a5b",
+ "icons": [
+  {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+  {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+  {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+ ]
+}
