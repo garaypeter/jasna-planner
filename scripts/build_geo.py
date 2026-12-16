@@ -89,16 +89,23 @@ def main():
             else:
                 parts = [line(m.get("geometry", [])) for m in el.get("members", []) if m.get("type") == "way"]
                 raw_runs.append((t, [p for p in parts if len(p) > 1]))
+    # Name first: the OSM refs for the small surface lifts are out of date (OSM "C5" is Brhliská).
     for code, (w1, w2) in LIFTS.items():
-        best = None
+        best, bs = None, -1e9
         for t, g in raw_lifts:
+            if len(g) < 2:
+                continue
             ref = (t.get("ref") or "").upper().replace(" ", "")
             n = norm(t.get("name"))
-            if ref == code:
-                best = g
-                break
-            if kind_ok(code, t.get("aerialway")) and w1 in n and w2 in n and len(g) > 1:
-                best = best or g
+            if not kind_ok(code, t.get("aerialway")) and t.get("aerialway") != "rope_tow":
+                continue
+            sc = None
+            if w1 in n and w2 in n:
+                sc = 2 - 0.05 * len(n.split()) + (0.5 if ref == code else 0)
+            elif ref == code and not n:
+                sc = 1
+            if sc is not None and sc > bs:
+                best, bs = g, sc
         if best:
             lifts[code] = best
     for rid, words in RUNS.items():
