@@ -1,6 +1,8 @@
 # Jasná run planner
 
-A phone web app for skiing Jasná Nízke Tatry (Mt Chopok, Slovakia). It plans the order of lifts and runs that skis the most open pistes with the least time on lifts, follows you by GPS, and re-plans from wherever you are with one tap.
+A phone web app for skiing Jasná Nízke Tatry (Mt Chopok, Slovakia). It plans the order of lifts and runs that skis the most open pistes with the least time on lifts, with planned stops for drinks and lunch at the best-rated huts, follows you by GPS, re-plans automatically when you run early, late or off the route, and has *Beer now* / *Lunch now* buttons.
+
+To try it at home: add `?t=10:30` to the address to fake the clock, then turn on *Test mode* in Settings and tap the map to move.
 
 Open it at **https://garaypeter.github.io/jasna-planner/** and use *Add to Home Screen* to install it.
 

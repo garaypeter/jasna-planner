@@ -268,11 +268,12 @@ function locate(p,acc){
   drawMe();
 }
 let lastAuto=0,offCount=0;
+function expectedNow(cur){const a=cur.a;const on=(act.mode==='lift'&&a.l&&a.l.id===act.id)||(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id));return on?cur.t+act.frac*(cur.end-cur.t):cur.t}
 function autoCheck(){
   if(!P||Date.now()-lastAuto<150000)return false;const cur=P.steps[D.ci];if(!cur||cur.a.k==='stop')return false;
   const n=nowMin();if(n<tm(OFF.open)-30||n>tm(S.t1))return false;
   offCount=onPlan()?0:offCount+1;
-  const diff=n-cur.t,late=diff>8,early=diff<-12,off=offCount>=2;
+  const diff=n-expectedNow(cur),late=diff>8,early=diff<-12,off=offCount>=2;
   if(!(late||early||off))return false;
   const h=hereStart();if(!h)return false;
   D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0;lastAuto=Date.now();offCount=0;replan();
@@ -353,7 +354,7 @@ function render(){
     $('nBig').innerHTML=stepTitle(cur.a);
     $('bDone').textContent=cur.a.k==='stop'?'Finished – continue':'Done ✓';
     $('nThen').innerHTML=nx?'Then: '+stepTitle(nx.a):'Then you are back at the car';
-    const diff=Math.round(nowMin()-cur.t);
+    const diff=Math.round(nowMin()-expectedNow(cur));
     const sameDay=nowMin()>tm(OFF.open)-30&&nowMin()<tm(OFF.close)+30;
     $('nWhen').innerHTML=`Planned ${hm(cur.t)}`+(sameDay&&Math.abs(diff)>=3?` · <span class="${diff>0?'late':'early'}">${Math.abs(diff)} min ${diff>0?'behind':'ahead'}</span>`:'');
   }
