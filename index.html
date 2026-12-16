@@ -127,7 +127,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:800;font-size:18px;mi
 <p class="note">Changing a setting re-plans from your current spot. Test mode lets you try the app at home: tap anywhere on the map to pretend you are there.</p>
 </details>
 
-<details id="dPoi"><summary>Huts and bars</summary><ol id="poiList"></ol><p class="note">Ratings are mine, from the resort's descriptions and visitor reviews, weighted for atmosphere and views.</p></details>
+<details id="dPoi"><summary>Huts and bars</summary><ol id="poiList"></ol><p class="note">Only casual places you can walk into in ski boots. Ratings are mine, from the resort's descriptions and visitor reviews, weighted for atmosphere and views; drink stops get a bonus for outdoor seating.</p></details>
 <details id="dStat"><summary>Lift and run status</summary>
 <p class="note" id="statNote"></p>
 <button class="btn g" id="reset">Reset to official status</button>
@@ -290,23 +290,22 @@ async function loadGeo(){
 }
 
 /* ---------- huts and bars ---------- */
+// Only casual, ski-boot places: self-service, huts, snack bars and slope-side bars. out = outdoor terrace or seating on the snow.
 // q = our rating 1-10 for the experience (view, atmosphere, food), from resort descriptions and visitor reviews
 const POIS=[
  {id:'kam',name:'Kamenná chata',node:'CHO',walk:4,drink:9.5,lunch:9,note:'Stone hut just below the summit, 3rd-highest hut in Slovakia. Famous Chopok cake. Short walk from the top station in ski boots.'},
- {id:'rot',name:'Rotunda',node:'CHO',walk:0,drink:8.5,lunch:8.5,note:'Round panoramic restaurant on the summit, 360° view of the Tatras, lounge with open fire.'},
- {id:'von',name:'Von Roll',node:'LUK',walk:0,drink:8.5,lunch:9,note:'In the old cable-car station at Luková: fireplace, small wine cellar, best-rated food on the north side.'},
- {id:'kos',name:'Kosodrevina',node:'KOS',walk:1,drink:8.5,lunch:7,note:'Biggest, sunniest terrace in the Low Tatras; self-service; small cable-car museum.'},
+ {id:'rot',out:1,name:'Rotunda',node:'CHO',walk:0,drink:8.5,lunch:8.5,note:'Self-service panoramic restaurant on the summit with a terrace and a 360° view of the Tatras.'},
+ {id:'von',name:'Von Roll',node:'LUK',walk:0,drink:8,lunch:9,note:'Slope-side restaurant in the old cable-car station at Luková, fireplace, ski boots welcome; best-rated food on the north side, indoor.'},
+ {id:'kos',out:1,name:'Kosodrevina',node:'KOS',walk:1,drink:8.5,lunch:7,note:'Biggest, sunniest terrace in the Low Tatras; self-service; small cable-car museum.'},
  {id:'fun',name:'Funibar',node:'PRI',walk:0,drink:8,lunch:0,note:'Glass-domed bar at the Funitel with a view of Chopok.'},
- {id:'mum',name:'AUDI MUMM Bar',node:'PRI',walk:0,drink:7.5,lunch:0,note:'Après-ski bar on the snow at Priehyba, music and buzz.'},
- {id:'ber',name:'Bernardino',node:'BRH',walk:0,drink:7.5,lunch:8,note:'Mountain hut at the top of the Grand Jet: open fireplace, hearty freshly cooked food, terrace.'},
- {id:'hab',name:'Habarka',node:'VYH',walk:0,drink:7.5,lunch:8,note:'Ski-in terrace at Vyhliadka, modern Slovak cooking with a folk touch.'},
- {id:'hap',name:'Happy End',node:'GRA',walk:1,drink:7.5,lunch:7,note:'Big terrace and wooden dining room at the bottom of the north side; après spot.'},
- {id:'cry',name:'AUDI Crystal Bar',node:'BIE',walk:2,drink:7.5,lunch:0,note:'Plush bar with fur chairs and sparkling wine by the Biela Púť piste.'},
- {id:'srd',name:'Hotel Srdiečko',node:'SRD',walk:1,drink:6.5,lunch:7,note:'Hotel restaurant on the south side with homemade food.'},
- {id:'rov',name:'Rovná hoľa snack bar',node:'ROV',walk:0,drink:6.5,lunch:5.5,note:'Terrace with views at the top of the B1 chairlift; Slovak basics.'},
- {id:'jmf',name:'Jasná Mountain Food',node:'PRI',walk:0,drink:0,lunch:5.5,note:'Quick street food on the piste: burgers, hot dogs, soups.'},
- {id:'kru',name:'Krupová après-ski bar',node:'KRU',walk:0,drink:6.5,lunch:0,note:'Sunny bar at the bottom of the A5 gondola, by the car park.'},
- {id:'fis',name:'FIS bar Záhradky',node:'ZAH',walk:0,drink:6,lunch:0,note:'Quick drinks and panini between runs at Záhradky.'}
+ {id:'mum',out:1,name:'AUDI MUMM Bar',node:'PRI',walk:0,drink:7.5,lunch:0,note:'Après-ski bar on the snow at Priehyba, music and buzz.'},
+ {id:'ber',out:1,name:'Bernardino',node:'BRH',walk:0,drink:7.5,lunch:8,note:'Mountain hut at the top of the Grand Jet: open fireplace, hearty freshly cooked food, terrace.'},
+ {id:'hab',out:1,name:'Habarka',node:'VYH',walk:0,drink:7.5,lunch:8,note:'Ski-in terrace at Vyhliadka, modern Slovak cooking with a folk touch.'},
+ {id:'hap',out:1,name:'Happy End',node:'GRA',walk:1,drink:7.5,lunch:7,note:'Big terrace and wooden dining room at the bottom of the north side; après spot.'},
+ {id:'rov',out:1,name:'Rovná hoľa snack bar',node:'ROV',walk:0,drink:6.5,lunch:5.5,note:'Terrace with views at the top of the B1 chairlift; Slovak basics.'},
+ {id:'jmf',out:1,name:'Jasná Mountain Food',node:'PRI',walk:0,drink:0,lunch:5.5,note:'Quick street food on the piste: burgers, hot dogs, soups.'},
+ {id:'kru',out:1,name:'Krupová après-ski bar',node:'KRU',walk:0,drink:6.5,lunch:0,note:'Sunny bar at the bottom of the A5 gondola, by the car park.'},
+ {id:'fis',out:1,name:'FIS bar Záhradky',node:'ZAH',walk:0,drink:6,lunch:0,note:'Quick drinks and panini between runs at Záhradky.'}
 ];
 const POI=Object.fromEntries(POIS.map(p=>[p.id,p]));
 const STOPS=[{k:'am',type:'drink',label:'Morning drink'},{k:'lunch',type:'lunch',label:'Lunch'},{k:'pm',type:'drink',label:'Afternoon drink'}];
@@ -321,7 +320,7 @@ function travel(st,from,to,t){if(from===to)return 0;const r=plan(Object.assign(b
 const sidesOk=n=>{const sd=NODES[n][2];return sd==='X'||S.area==='X'||S.area===sd};
 function choosePoi(type,from,t,st,used,cap){
   let best=null;for(const p of POIS){const q=p[type];if(!q||!sidesOk(p.node))continue;const tr=travel(st,from,p.node,t)+p.walk;if(!(tr<(cap||90)))continue;
-    const sc=q-tr/15-(used.has(p.id)?1.5:0);if(!best||sc>best.sc)best={p,sc,tr}}
+    const sc=q+(type==='drink'&&p.out?0.75:0)-tr/15-(used.has(p.id)?1.5:0);if(!best||sc>best.sc)best={p,sc,tr}}
   return best;
 }
 function buildDay(start){
