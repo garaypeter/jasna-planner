@@ -4,7 +4,7 @@
 Lines are matched to the planner's lift codes (A1, B4 ...) and run numbers (34c ...)
 by the OSM `ref` tag, then by name. Data © OpenStreetMap contributors, ODbL.
 """
-import json, re, sys, unicodedata, urllib.request, urllib.parse
+import json, re, sys, time, unicodedata, urllib.request, urllib.parse, urllib.error
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,7 +15,7 @@ QUERY = f"""[out:json][timeout:90];
  way["piste:type"="downhill"]({BBOX});
  relation["piste:type"="downhill"]({BBOX}););
 out geom tags;"""
-ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
 
 # lift code -> two place words that must both appear in the OSM name
 LIFTS = {
@@ -51,15 +51,20 @@ def norm(s):
 
 def fetch():
     body = urllib.parse.urlencode({"data": QUERY}).encode()
-    last = None
-    for ep in ENDPOINTS:
-        try:
-            req = urllib.request.Request(ep, data=body, headers={"User-Agent": "jasna-planner geo builder"})
-            with urllib.request.urlopen(req, timeout=120) as r:
-                return json.load(r)
-        except Exception as e:  # try the next mirror
-            last = e
-    raise SystemExit(f"Overpass failed: {last}")
+    errors = []
+    for attempt in range(2):
+        for ep in ENDPOINTS:
+            try:
+                req = urllib.request.Request(ep, data=body, headers={"User-Agent": "jasna-planner/1.0 (github.com/garaypeter/jasna-planner)", "Accept": "application/json"})
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    raw = r.read()
+                return json.loads(raw)
+            except urllib.error.HTTPError as e:
+                errors.append(f"{ep}: HTTP {e.code} {e.read()[:200]!r}")
+            except Exception as e:
+                errors.append(f"{ep}: {e} {locals().get('raw', b'')[:200]!r}")
+        time.sleep(20)
+    raise SystemExit("Overpass failed:\n" + "\n".join(errors))
 
 
 def line(geom):

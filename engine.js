@@ -45,7 +45,7 @@ const hm=t=>{t=Math.round(t);return String(Math.floor(t/60)).padStart(2,'0')+':'
 
 function plan(cfg,st){
   const sides=cfg.area==='S'?['S']:cfg.area==='N'?['N']:['N','S'];
-  const base=cfg.start, startSide=NODES[base][2];
+  const base=cfg.home||cfg.start, startSide=NODES[cfg.start][2];
   const transit=sides.includes(startSide)?[]:(startSide==='S'?['A5','A2']:['A6','A1']);
   const open=tm(st.open), close=tm(st.close), end=cfg.end;
   const lifts=LIFTS.filter(l=>st.lifts[l.id]&&(sides.includes(sideOf(l.from,l.to))||transit.includes(l.id)));
@@ -86,7 +86,7 @@ function plan(cfg,st){
     rec(n0,t0,[],0,0,0,cov0);return best;
   }
   let n=cfg.from||base,t=Math.max(cfg.t0,open),cov=Object.assign({},cfg.cov0||{});const seq=[];
-  for(let i=0;i<300;i++){const b=search(n,t,cov);if(!b)break;seq.push(...b.seq);cov=b.cov;n=b.n;t=b.t}
+  for(let i=0;i<(cfg.routeOnly?0:300);i++){const b=search(n,t,cov);if(!b)break;seq.push(...b.seq);cov=b.cov;n=b.n;t=b.t}
   const r=route(n,t);if(r.t<Infinity)for(const p of r.path)seq.push({a:p.a,t:p.t});
   // replay for stats
   const c2=Object.assign({},cfg.cov0||{});let uniq=0,tot=0,liftMin=0,skiMin=0;

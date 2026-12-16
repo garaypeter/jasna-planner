@@ -63,7 +63,12 @@ def get_html(browser):
             b = p.chromium.launch()
         pg = b.new_page(locale="en-US")
         pg.goto(URL, wait_until="domcontentloaded", timeout=60000)
-        pg.wait_for_function("() => /updated/i.test(document.body.innerText) && document.querySelectorAll('table tr').length > 20", timeout=45000)
+        pg.wait_for_function("() => document.querySelectorAll('table tr').length > 20", timeout=45000)
+        try:  # the slope table is filled in after the lift table
+            pg.wait_for_function("() => document.querySelectorAll('table tr').length > 55", timeout=30000)
+        except Exception:
+            pass
+        pg.wait_for_timeout(1500)
         html = pg.content()
         b.close()
         return html
