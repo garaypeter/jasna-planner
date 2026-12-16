@@ -2,8 +2,8 @@
 """Read the official lift and slope operation table from jasna.sk and write status.json.
 
 Usage: update_status.py [--browser]
-Without --browser the page is fetched over plain HTTP. If the table is rendered by
-JavaScript and nothing is found, run again with --browser (needs Playwright).
+The table on jasna.sk is filled in by JavaScript, so the workflow runs this with
+--browser (Playwright driving the Chrome that GitHub runners already have).
 """
 import json, re, sys, datetime, urllib.request
 from html.parser import HTMLParser
@@ -57,10 +57,13 @@ def get_html(browser):
             return r.read().decode("utf-8", "replace")
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        b = p.chromium.launch()
-        pg = b.new_page()
-        pg.goto(URL, wait_until="networkidle", timeout=60000)
-        pg.wait_for_selector("table", timeout=30000)
+        try:
+            b = p.chromium.launch(channel="chrome")  # Chrome is preinstalled on GitHub runners
+        except Exception:
+            b = p.chromium.launch()
+        pg = b.new_page(locale="en-US")
+        pg.goto(URL, wait_until="domcontentloaded", timeout=60000)
+        pg.wait_for_function("() => /updated/i.test(document.body.innerText) && document.querySelectorAll('table tr').length > 20", timeout=45000)
         html = pg.content()
         b.close()
         return html
