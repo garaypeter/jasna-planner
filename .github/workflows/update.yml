@@ -35,6 +35,7 @@ jobs:
 
       - name: Lift and slope status from jasna.sk
         timeout-minutes: 4
+        continue-on-error: true
         run: |
           pip install --quiet playwright==1.49.1
           python scripts/update_status.py --browser
