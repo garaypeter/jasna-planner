@@ -118,7 +118,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:800;font-size:18px;mi
 <div class="f"><label for="t1">Back at the car by</label><input type="time" id="t1" value="15:45"></div>
 <div class="f"><label for="pace">My pace</label><select id="pace"><option value="15">Relaxed</option><option value="22" selected>Steady</option><option value="30">Fast</option></select></div>
 <div class="f"><label for="q">Lift queues</label><select id="q"><option value="1">Short (1 min)</option><option value="3" selected>Normal (3 min)</option><option value="6">Busy (6 min)</option></select></div>
-<div class="f"><label>Priority</label><div class="seg" id="sLw"><button data-v="0.3">Most km</button><button data-v="0.8">Balanced</button><button data-v="2">Fewer lifts</button></div></div>
+<div class="f"><label>Priority</label><div class="seg" id="sLw"><button data-v="0.3">Most km</button><button data-v="0.8">Balanced</button><button data-v="2">Fewer lifts</button></div><p class="note" style="margin:6px 0 0">Most km: as many different slopes as possible, then the most km; lift time doesn't matter. Fewer lifts: the least time on lifts, long continuous descents, happy to repeat a good one. Balanced: in between.</p></div>
 </div>
 <h3 style="margin:16px 0 4px;font-size:16px">Food and drink stops</h3>
 <div id="stopsUI"></div>
@@ -164,7 +164,7 @@ const LIFTS=[
 ].map(a=>({id:a[0],name:a[1],from:a[2],to:a[3],len:a[4],k:a[5],ride:a[6]}));
 const RUNS=[
 ['1','Petra Vlhová',2070,'m','N'],['1a','Vrcholová Chopok – Luková',1300,'m','N'],['1b','Vrcholová Chopok – Západ',500,'m','N'],['2','Ploštínska',1150,'m','N'],['2a','Májová Rovná hoľa – Priehyba',1115,'e','N'],['2b','Májová Priehyba – Koliesko',900,'e','N'],['5','Turistická Rovná hoľa – Záhradky',3800,'e','N'],['5a','Turistická Luková – Rovná hoľa',1300,'e','N'],['5b','Turistická Konský grúň – Luková',940,'e','N'],['6','Slalomák',1380,'d','N'],['7','Majstrovská',900,'d','N'],['7a','Otupné',890,'e','N'],['7b','Lutonského',1200,'e','N'],['8','Von Roll',960,'m','N'],['10','Chaletová',2700,'e','N'],['10a','Vrbická',850,'e','N'],['10b','Padák',570,'m','N'],['11','FIS Rovná hoľa – Záhradky',2400,'m','N'],['11a','FIS Konský grúň – Rovná hoľa',1540,'d','N'],['11b','Habarka',350,'e','N'],['12','Jelení grúň',1960,'m','N'],['12a','Zalomená',850,'e','N'],['13','Biela Púť',990,'e','N'],['13a','Happy End',200,'e','N'],['14','Lúčky',1000,'e','N'],['15','Rodinná',2000,'e','N'],
-['31','Slnečná',450,'m','S'],['31a','Tréningová',720,'m','S'],['32','Vyhliadková',1840,'d','S'],['33','Zjazdárska Predné Dereše – Krupová',2670,'m','S'],['33a','Zjazdárska Chopok – Predné Dereše',1820,'d','S'],['34','Panoráma Srdiečko – Krupová',1400,'e','S'],['34a','Panoráma Kosodrevina – Srdiečko',1200,'e','S'],['34b','Panoráma Predné Dereše – Kosodrevina',1200,'e','S'],['34c','Panoráma Chopok – Predné Dereše',3300,'e','S'],['35','Derešská',1100,'m','S'],['35a','Zadné Dereše',950,'m','S'],['36','Krupová',520,'m','S'],['36a','Hotelová',900,'e','S']
+['31','Slnečná',450,'m','S'],['31a','Tréningová',720,'m','S'],['31b','Obzor',900,'d','S'],['32','Vyhliadková',1840,'d','S'],['33','Zjazdárska Predné Dereše – Krupová',2670,'m','S'],['33a','Zjazdárska Chopok – Predné Dereše',1820,'d','S'],['34','Panoráma Srdiečko – Krupová',1400,'e','S'],['34a','Panoráma Kosodrevina – Srdiečko',1200,'e','S'],['34b','Panoráma Predné Dereše – Kosodrevina',1200,'e','S'],['34c','Panoráma Chopok – Predné Dereše',3300,'e','S'],['35','Derešská',1100,'m','S'],['35a','Zadné Dereše',950,'m','S'],['36','Krupová',520,'m','S'],['36a','Hotelová',900,'e','S']
 ].map(a=>({id:a[0],name:a[1],len:a[2],d:a[3],side:a[4]}));
 const RUN=Object.fromEntries(RUNS.map(r=>[r.id,r]));
 const DESC=[
@@ -176,7 +176,7 @@ const DESC=[
 ['BRH','GRA','10'],['BRH','GRA','10b 10*0.7'],['BRH','GRA','10*0.5 10a'],
 ['CHO','PDE','34c'],['CHO','PDE','33a'],['CHO','KOS','32'],['CHO','KOS','34c*0.3 35 34b*0.2'],
 ['DER','KOS','35 34b*0.2'],['DER','ZDE','35a'],['ZDE','KRU','33*0.6'],
-['PDE','KOS','34b'],['PDE','KRU','33'],['KOS','SRD','34a'],['KOS','SRD','31 34a*0.4'],['KOS','LCK','31'],['KOS','KRU','34a*0.6 31a'],
+['PDE','KOS','34b'],['PDE','KRU','33'],['KOS','SRD','34a'],['KOS','SRD','31 34a*0.4'],['KOS','LCK','31'],['LCK','SRD','31b'],['KOS','KRU','34a*0.6 31a'],
 ['SRD','KRU','34'],['SRD','KRU','36'],['SRD','KRU','36a']
 ].map(([from,to,s])=>{const parts=s.split(' ').map(x=>{const [id,f]=x.split('*');return {id,f:f?+f:1,len:RUN[id].len}});return {from,to,parts,len:parts.reduce((a,p)=>a+p.f*p.len,0)}});
 const WALKS=[['BIE','GRA',3],['GRA','BIE',3],['OTU','GRA',4],['GRA','OTU',4]];
@@ -184,7 +184,14 @@ const sideOf=(a,b)=>NODES[a][2]==='X'?NODES[b][2]:NODES[a][2];
 const tm=s=>{const [h,m]=String(s).split(':').map(Number);return h*60+(m||0)};
 const hm=t=>{t=Math.round(t);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
 
+// Priority profiles (the app's "Priority" setting sends lw 0.3 / 0.8 / 2):
+//  most: the most distinct km first, then the most km in total; time on lifts doesn't matter
+//  few:  the least time on lifts and long, continuous descents; repeating a good long run is fine
+//  bal:  in between
+const PROFILES={most:{rep:0.5,lw:0,long:0},bal:{rep:0.6,lw:1,long:0.5},few:{rep:0.85,lw:3,long:1.2}};
+const profileOf=cfg=>PROFILES[cfg.pri]||(cfg.lw<=0.5?PROFILES.most:cfg.lw>=1.5?PROFILES.few:PROFILES.bal);
 function plan(cfg,st){
+  const PR=profileOf(cfg);
   const sides=cfg.area==='S'?['S']:cfg.area==='N'?['N']:['N','S'];
   const base=cfg.home||cfg.start, startSide=NODES[cfg.start][2];
   const transit=sides.includes(startSide)?[]:(startSide==='S'?['A5','A2']:['A6','A1']);
@@ -218,9 +225,12 @@ function plan(cfg,st){
         if(last&&last.a.k==='walk'&&a.k==='walk')continue;
         const nt=t+a.min;if(nt>end)continue;
         let v=val,r=rep,c=cov;
-        if(a.k==='ski'){c=Object.assign({},cov);for(const p of a.d.parts){const o=c[p.id]||0,f=Math.max(o,p.f);v+=(f-o)*p.len;r+=(p.f-(f-o))*p.len;c[p.id]=f}}
+        if(a.k==='ski'){c=Object.assign({},cov);
+          // long continuous descents are worth more under "few lifts" (up to +long for a 2 km+ descent)
+          const lb=1+PR.long*Math.min(1,a.d.len/2000);
+          for(const p of a.d.parts){const o=c[p.id]||0,f=Math.max(o,p.f);v+=(f-o)*p.len*lb;r+=(p.f-(f-o))*p.len*lb;c[p.id]=f}}
         const s2=seq.concat([{a,t}]),lm2=lm+(a.lift||0);
-        if(a.k==='ski'&&back(a.to,nt)<=end){const value=v+cfg.rep*r;const sc=value/((nt-t0)+cfg.lw*lm2);if(value>0&&(!best||sc>best.sc))best={sc,seq:s2,cov:c,t:nt,n:a.to}}
+        if(a.k==='ski'&&back(a.to,nt)<=end){const value=v+PR.rep*r;const sc=value/((nt-t0)+PR.lw*lm2);if(value>0&&(!best||sc>best.sc))best={sc,seq:s2,cov:c,t:nt,n:a.to}}
         rec(a.to,nt,s2,v,r,lm2,c);
       }
     };

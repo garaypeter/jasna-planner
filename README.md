@@ -25,11 +25,19 @@ node -e "const fs=require('fs');let e=fs.readFileSync('engine.js','utf8');e=e.sl
 
 Notes: on iPhone, location updates only while the app is open on screen. GitHub pauses scheduled workflows in repositories with no activity for 60 days; re-enable it in the Actions tab before the next trip. Map data © OpenStreetMap contributors (ODbL); piste overlay © OpenSnowMap.
 
+## Priority setting
+
+- **Most km**: the most distinct slopes first, then the most km in total; time on lifts doesn't count.
+- **Fewer lifts**: the least time on lifts and long continuous descents; repeating a good long run is fine.
+- **Balanced**: in between.
+
+In a full day you have to ride up to ski down, so "Fewer lifts" saves a few lift minutes at most. What it changes is longer descents (about 2.8 km on average on the south side, against 2.2 km for Most km) and fewer different slopes. Profiles are `PROFILES` in `engine.js`.
+
 ## Tests
 
 ```
 npm ci
-npm test           # checks index.html is built from the sources, then 43 engine and app tests
+npm test           # checks index.html is built from the sources, then 46 engine and app tests
 npm run test:live  # checks the published status.json is fresh and matches the planner's lifts and runs
 ```
 

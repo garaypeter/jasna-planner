@@ -54,11 +54,12 @@ describe('network data', () => {
     const used = new Set(DESC.flatMap(d => d.parts.map(p => p.id)));
     assert.deepEqual(RUNS.map(r => r.id).filter(id => !used.has(id)), []);
   });
-  test('every lift and run in the official status is known to the planner', { todo: 'C3 (Brhliská T-bar) is not modelled; C7 and run 31b are not on the 2025 official list, so where they go is unknown' }, () => {
+  test('every lift and run in the official status is known to the planner (except two tiny beginner T-bars)', () => {
     const L = new Set(LIFTS.map(l => l.id)), R = new Set(RUNS.map(r => r.id));
-    assert.deepEqual({ lifts: Object.keys(STATUS.lifts).filter(k => !L.has(k)), runs: Object.keys(STATUS.runs).filter(k => !R.has(k)) }, { lifts: [], runs: [] });
+    // C3 Brhliská (324 m) and C7 Krupová (150 m) are short beginner T-bars, deliberately not planned
+    assert.deepEqual({ lifts: Object.keys(STATUS.lifts).filter(k => !L.has(k) && !['C3', 'C7'].includes(k)), runs: Object.keys(STATUS.runs).filter(k => !R.has(k)) }, { lifts: [], runs: [] });
   });
-  test('every lift and run has map geometry (needed for GPS and the map)', { todo: 'OpenStreetMap has no line for lifts A4 (closed this season) and C2, or run 15: GPS cannot detect you there' }, () => {
+  test('every lift and run has map geometry (needed for GPS and the map)', () => {
     const G = JSON.parse(readFileSync(new URL('../geo.json', import.meta.url)));
     assert.deepEqual({ lifts: LIFTS.map(l => l.id).filter(k => !G.lifts[k]), runs: RUNS.map(r => r.id).filter(k => !G.runs[k]) }, { lifts: [], runs: [] });
   });
@@ -103,6 +104,13 @@ describe('specific situations', () => {
     assert.ok(r.home);
     assert.ok(r.steps.some(s => s.a.l?.id === 'A1'), 'goes over Chopok with the Funitel');
   });
+  test('31b Obzor (black) runs from Lúčka to Srdiečko and is planned when open', () => {
+    const d = DESC.find(x => x.parts.some(p => p.id === '31b'));
+    assert.deepEqual([d.from, d.to], ['LCK', 'SRD']);
+    assert.equal(RUNS.find(r => r.id === '31b').d, 'd');
+    const r = checkPlan(cfg({ lw: 0.3 }), allOpen());
+    assert.ok(r.steps.some(s => s.a.k === 'ski' && s.a.d.parts.some(p => p.id === '31b')), '"Most km" skis it');
+  });
   test('everything closed: empty plan, no crash', () => {
     const st = allOpen(); for (const k in st.lifts) st.lifts[k] = false;
     const r = checkPlan(cfg(), st);
@@ -116,12 +124,19 @@ describe('specific situations', () => {
     const r = checkPlan(cfg({ end: tm('11:00') }), allOpen());
     assert.ok(r.finish <= tm('11:00') + 1);
   });
-  test('"Fewer lifts" uses less lift time than "Most km"; "Most km" skis at least as much', { todo: 'the Priority setting barely changes the plan: on the south side all three give 17.1 km and ~164 lift-minutes; needs a decision on what it should do' }, () => {
-    for (const area of ['S', 'N']) {
-      const few = plan(cfg({ area, lw: 2 }), allOpen()), most = plan(cfg({ area, lw: 0.3 }), allOpen());
-      assert.ok(few.liftMin <= most.liftMin, `${area}: lift minutes ${few.liftMin} vs ${most.liftMin}`);
-      assert.ok(most.uniq >= few.uniq - 1, `${area}: new km ${most.uniq} vs ${few.uniq}`);
-    }
+  describe('Priority: Most km vs Balanced vs Fewer lifts', () => {
+    const stats = (area, lw) => {
+      const r = checkPlan(cfg({ start: area === 'N' ? 'BIE' : 'KRU', area, lw }), allOpen());
+      const d = r.steps.filter(s => s.a.k === 'ski');
+      return { distinct: r.uniq, total: r.tot, lift: r.liftMin, ratio: r.skiMin / r.liftMin, desc: d.reduce((a, s) => a + s.a.d.len, 0) / d.length };
+    };
+    for (const area of ['S', 'N', 'X']) test(`${area}: each setting does what it says`, () => {
+      const most = stats(area, 0.3), bal = stats(area, 0.8), few = stats(area, 2);
+      assert.ok(most.distinct > bal.distinct && bal.distinct > few.distinct, `distinct km: most ${most.distinct} > balanced ${bal.distinct} > fewer ${few.distinct}`);
+      assert.ok(most.distinct - few.distinct > 3000, 'the difference is substantial (3 km+)');
+      assert.ok(few.desc > most.desc && bal.desc >= most.desc, `average descent: fewer ${few.desc} > most ${most.desc}`);
+      assert.ok(few.lift <= most.lift && few.ratio >= most.ratio, `lift time: fewer ${few.lift} <= most ${most.lift}; ski/lift ratio ${few.ratio} >= ${most.ratio}`);
+    });
   });
   test('same input, same plan', () => {
     const a = plan(cfg({ area: 'X' }), STATUS), b = plan(cfg({ area: 'X' }), STATUS);

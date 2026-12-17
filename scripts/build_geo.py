@@ -76,6 +76,29 @@ def kind_ok(code, aw):
     return (k == "A" and aw in GONDOLAS) or (k == "B" and aw in CHAIRS) or (k == "C" and aw in SURFACE)
 
 
+def dist(a, b):
+    import math
+    return math.hypot((a[0] - b[0]) * 111e3, (a[1] - b[1]) * 111e3 * math.cos(math.radians(a[0])))
+
+
+def derive(lifts, runs):
+    """Surface lifts and inclined lifts run in a straight line, so a lift that OpenStreetMap lacks can be
+    drawn between its two stations when both are known from other lifts and runs. Returns the codes drawn."""
+    made = []
+    # A4 Koliesko -> Priehyba (inclined lift, 360 m): bottom of B4 to bottom of A1
+    if "A4" not in lifts and "B4" in lifts and "A1" in lifts:
+        a, b = lifts["B4"][0], lifts["A1"][0]
+        if 250 < dist(a, b) < 500:
+            lifts["A4"] = [a, b]; made.append("A4")
+    # C2 Otupné -> Zrkadlo (T-bar, 613 m): bottom of B5 to the far (top) end of run 7a
+    if "C2" not in lifts and "B5" in lifts and "7a" in runs:
+        a = lifts["B5"][0]
+        top = max((p for seg in runs["7a"] for p in seg), key=lambda p: dist(a, p))
+        if 450 < dist(a, top) < 800:
+            lifts["C2"] = [a, top]; made.append("C2")
+    return made
+
+
 def main():
     data = fetch()
     lifts, runs, raw_lifts, raw_runs = {}, {}, [], []
@@ -121,11 +144,13 @@ def main():
                     hit.extend(gs)
         if hit:
             runs[rid] = hit
+    derived = derive(lifts, runs)
     out = {
         "attribution": "Map data © OpenStreetMap contributors (ODbL)",
+        "derived": derived,
         "lifts": lifts,
         "runs": runs,
-        "unmatched_lifts": sorted(set(LIFTS) - set(lifts)),
+        "unmatched_lifts": sorted(set(LIFTS) - set(lifts)),  # after deriving
         "unmatched_runs": sorted(set(RUNS) - set(runs)),
         "osm_lifts": sorted({f"{t.get('ref','')}|{t.get('name','')}|{t.get('aerialway')}" for t, _ in raw_lifts}),
         "osm_runs": sorted({f"{t.get('piste:ref') or t.get('ref') or ''}|{t.get('piste:name') or t.get('name') or ''}|{t.get('piste:difficulty','')}" for t, _ in raw_runs}),
