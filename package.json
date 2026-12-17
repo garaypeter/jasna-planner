@@ -1,0 +1,12 @@
+{
+  "name": "jasna-planner",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node scripts/build.js --check && node --test tests/engine.test.mjs tests/app.test.mjs",
+    "test:live": "LIVE=1 node --test tests/live.test.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3"
+  }
+}

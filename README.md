@@ -24,3 +24,13 @@ node -e "const fs=require('fs');let e=fs.readFileSync('engine.js','utf8');e=e.sl
 ```
 
 Notes: on iPhone, location updates only while the app is open on screen. GitHub pauses scheduled workflows in repositories with no activity for 60 days; re-enable it in the Actions tab before the next trip. Map data © OpenStreetMap contributors (ODbL); piste overlay © OpenSnowMap.
+
+## Tests
+
+```
+npm ci
+npm test           # checks index.html is built from the sources, then 43 engine and app tests
+npm run test:live  # checks the published status.json is fresh and matches the planner's lifts and runs
+```
+
+`npm run build` rebuilds `index.html`. The engine tests check every plan's rules (only open lifts and runs, steps chain, lifts boarded before closing, back at the car by the end time, chosen side only) across all starts and areas, today's real status and 300 random closure scenarios. The app tests drive the real page with a fake clock and fake GPS: food and drink stops, your own lift switches, Beer now / Lunch now, Done, GPS following, and re-planning when late or off route. GitHub Actions (`.github/workflows/tests.yml`) runs them on every code change and checks the live status every morning. Known open questions are listed as `todo` tests.

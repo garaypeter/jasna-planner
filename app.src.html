@@ -257,11 +257,15 @@ function locate(p,acc){
   for(const id in FR)for(const L of FR[id]){const r=nearLine(p,L);if(r.d<thr&&(!run||r.d<run.d))run={id,...r}}
   let riding=false;
   if(lift){const prev=lastLiftAlong[lift.id];riding=prev!==undefined&&lift.frac-prev.f>0.015&&Date.now()-prev.t<120000;lastLiftAlong[lift.id]={f:lift.frac,t:Date.now()}}
-  if(ad<90)act={mode:'at',node:at,d:ad};
-  else if(lift&&(riding||!run||lift.d+10<run.d))act={mode:'lift',id:lift.id,frac:lift.frac};
+  if(lift&&riding)act={mode:'lift',id:lift.id,frac:lift.frac};   // moving along a lift beats being near a station
+  else if(ad<90)act={mode:'at',node:at,d:ad};
+  else if(lift&&(!run||lift.d+10<run.d))act={mode:'lift',id:lift.id,frac:lift.frac};
   else if(run)act={mode:'run',id:run.id,frac:run.frac};
   else act={mode:'off',node:at,d:ad};
-  if(run&&act.mode!=='lift'){const b=D.buckets[run.id]=D.buckets[run.id]||Array(20).fill(0);b[Math.min(19,Math.floor(run.frac*20))]=1}
+  // On a lift line that also runs along a piste, one fix can't tell riding from skiing: wait for the next fix
+  // Mid-way along a lift line, one fix can't tell riding from skiing or standing nearby: wait for the next fix
+  act.amb=!!(lift&&!riding&&act.mode!=='lift'&&lift.d<20&&lift.frac>0.05&&lift.frac<0.95)||!!(lift&&run&&!riding&&act.mode==='run');
+  if(run&&act.mode!=='lift'&&!act.amb){const b=D.buckets[run.id]=D.buckets[run.id]||Array(20).fill(0);b[Math.min(19,Math.floor(run.frac*20))]=1}
   follow();saveD();
   if(!autoCheck())render();
   drawMe();
@@ -269,7 +273,7 @@ function locate(p,acc){
 let lastAuto=0,offCount=0;
 function expectedNow(cur){const a=cur.a;const on=(act.mode==='lift'&&a.l&&a.l.id===act.id)||(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id));return on?cur.t+act.frac*(cur.end-cur.t):cur.t}
 function autoCheck(){
-  if(!P||Date.now()-lastAuto<150000)return false;const cur=P.steps[D.ci];if(!cur||cur.a.k==='stop')return false;
+  if(!P||act.amb||Date.now()-lastAuto<150000)return false;const cur=P.steps[D.ci];if(!cur||cur.a.k==='stop')return false;
   const n=nowMin();if(n<tm(OFF.open)-30||n>tm(S.t1))return false;
   offCount=onPlan()?0:offCount+1;
   const diff=n-expectedNow(cur),late=diff>8,early=diff<-12,off=offCount>=2;
@@ -281,7 +285,7 @@ function autoCheck(){
 }
 let autoMsgAt=0;
 function follow(){
-  if(!P)return;const st=P.steps;
+  if(!P||act.amb)return;const st=P.steps;
   for(let i=D.ci;i<Math.min(st.length,D.ci+8);i++){const a=st[i].a;
     const hit=(act.mode==='lift'&&a.l&&a.l.id===act.id)||(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id))||(act.mode==='at'&&stepFrom(a)===act.node&&i>D.ci);
     if(hit){for(let j=D.ci;j<i;j++){const b=st[j].a;if(b.k==='stop'){if(b.key)D.done[b.key]=true;if(b.forced)D.now=null}}D.ci=i;return}}
@@ -412,7 +416,7 @@ $('steps').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');
 $('cols').addEventListener('change',e=>{const i=e.target;if(!i.dataset.k)return;const k=i.dataset.k,id=i.dataset.id;const off=!!(k==='lifts'?OFF.lifts[id]:OFF.runs[id]);if(i.checked===off)delete S.over[k][id];else S.over[k][id]=i.checked;saveS();cols();settingsChanged()});
 $('reset').addEventListener('click',()=>{S.over={lifts:{},runs:{}};saveS();cols();settingsChanged()});
 
-(async()=>{
+const READY=(async()=>{
   initMap();
   await loadStatus();cols();replan();
   await loadGeo();drawNet();drawPlan();if(map&&!pos)fitAll();
@@ -420,6 +424,8 @@ $('reset').addEventListener('click',()=>{S.over={lifts:{},runs:{}};saveS();cols(
   setInterval(async()=>{const before=JSON.stringify(OFF);await loadStatus();if(JSON.stringify(OFF)!==before){cols();settingsChanged()}else render()},5*60000);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
+// Test hook: only active when the test runner sets window.__JP_TEST__ before the app loads.
+if(window.__JP_TEST__)Object.defineProperties(window.__JP_TEST__,Object.getOwnPropertyDescriptors({READY,get P(){return P},get D(){return D},get S(){return S},get act(){return act},get OFF(){return OFF},NC,ll,xy,eff,nowMin,POI,POIS,LIFTS,RUNS,NODES,tm,hm,get GEO(){return GEO}}));
 }
 </script>
 </body>
