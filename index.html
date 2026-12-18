@@ -166,7 +166,7 @@ ol li.phase{display:block;text-align:center;font-weight:700;font-size:14px;color
 <div class="f"><label>I park at</label><div class="seg" id="sStart"></div></div>
 <div class="f" id="fArea"><label>I ski on</label><div class="seg" id="sArea"><button data-v="S">South</button><button data-v="N">North</button><button data-v="X">Both</button></div></div>
 <div class="f"><label for="t0">First lift</label><input type="time" id="t0" value="09:30"></div>
-<div class="f"><label for="t1">Back at the car by</label><input type="time" id="t1" value="15:45"></div>
+<div class="f"><label for="t1">Back at the car by</label><input type="time" id="t1" value="15:45"><label class="tg" style="margin-top:6px"><input type="checkbox" id="till"> Ski until the lifts close, then down to the car</label></div>
 <div class="f"><label for="pace">My pace</label><select id="pace"><option value="15">Relaxed</option><option value="22" selected>Steady</option><option value="30">Fast</option></select></div>
 <div class="f"><label for="warm">Warm-up</label><select id="warm"><option value="0">None</option><option value="20">20 min on blue runs</option><option value="30" selected>30 min on blue runs</option><option value="45">45 min on blue runs</option></select></div>
 <div class="f"><label for="q">Lift queues</label><select id="q"><option value="1">Short (1 min)</option><option value="3" selected>Normal (3 min)</option><option value="6">Busy (6 min)</option></select></div>
@@ -400,7 +400,7 @@ function plan(cfg,st){
     const c=Object.assign({},cov0),k=Object.assign({},cnt0);for(const x of seq)if(x.a.k==='ski')for(const p of x.a.d.parts){c[p.id]=Math.max(c[p.id]||0,p.f);k[p.id]=(k[p.id]||0)+p.f}
     return {seq,cov:c,cnt:k,t:best.nt,n:best.d.to};
   }
-  let phase=cfg.phase||'new',switchAt=null;
+  let phase=cfg.phase||'new',switchAt=null;const hist=[{n,t,len:0}];
   for(let i=0;i<(cfg.routeOnly?0:300);i++){let b=null;
     if(cfg.firstOnly){b=goFirst(n,t,cov,cnt);if(!b)break}
     else if(phase==='new'){b=goFirst(n,t,cov,cnt)||search(n,t,cov,cnt,'new')||goFar(n,t,cov,cnt);if(!b){phase='fav';switchAt=t;
@@ -408,7 +408,16 @@ function plan(cfg,st){
       const R0=new Set([n]),Q0=[n];while(Q0.length){const x=Q0.shift();for(const e of E[x]||[])if(!R0.has(e.to)){R0.add(e.to);Q0.push(e.to)}}
       if(descs.some(d=>R0.has(d.from)&&d.parts.reduce((m,p)=>m+Math.max(0,p.f-(cov[p.id]||0))*p.len,0)>=50))phase='fill'}}
     if(phase==='fav'||phase==='fill')b=search(n,t,cov,cnt,'fav');
-    if(!b)break;for(const x of b.seq)x.ph=phase;seq.push(...b.seq);cov=b.cov;cnt=b.cnt;n=b.n;t=b.t}
+    if(!b)break;for(const x of b.seq)x.ph=phase;seq.push(...b.seq);cov=b.cov;cnt=b.cnt;n=b.n;t=b.t;hist.push({n,t,len:seq.length})}
+  // Finale: the last lift of the day should take you as high as possible, then ski down to the car.
+  if(cfg.endHigh&&!cfg.routeOnly){let fin=null;
+    const states=hist.concat(seq.map((x,i)=>({n:x.a.to,t:x.t+x.a.min,len:i+1})));
+    for(const h of states){if(h.t<close-150||!h.n)continue;const D0=dij(h.n,h.t);
+      for(const x in D0.arr){const ta=D0.arr[x];if(ta>close+5||!D0.prev[x]||D0.prev[x].a.k!=='up')continue;if(back(x,ta)>end)continue;
+        const el=NODES[x][1],rt=back(x,ta),sc=el+4*Math.min(rt,end);// 4 m of height ≈ 1 min more on the mountain
+        if(!fin||sc>fin.sc)fin={el,ta,h,x,D0,sc}}}
+    const keep=NODES[n][1]+4*Math.min(back(n,t),end);if(fin&&fin.sc>keep){seq.length=fin.h.len;n=fin.h.n;t=fin.h.t;
+      for(const p of pathTo(fin.D0,n,fin.x))seq.push({a:p.a,t:p.t,ph:'last'});n=fin.x;t=fin.ta}}
   const r=cfg.firstOnly?{t:back(n,t),path:[]}:route(n,t);if(r.t<Infinity)for(const p of r.path)seq.push({a:p.a,t:p.t});
   // replay for stats
   const c2=Object.assign({},cfg.cov0||{});let uniq=0,tot=0,liftMin=0,skiMin=0;
@@ -440,6 +449,8 @@ const lb=id=>`<span class="b l">${esc(lpub(id))}</span>`;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const TQ=new URLSearchParams(location.search).get('t'),T_LOAD=Date.now();
+// Day end: a set time, or after the last lift (closing time plus enough to ski down to the car)
+const endT=()=>S.till&&typeof OFF!=='undefined'&&OFF&&OFF.close?tm(OFF.close)+60:tm(S.t1);
 const nowMin=()=>{if(TQ&&/^\d\d?:\d\d$/.test(TQ))return tm(TQ)+(Date.now()-T_LOAD)/60000;const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
 
 /* ---------- settings, day state, status ---------- */
@@ -451,7 +462,7 @@ const RCFG={
 const UQ=new URLSearchParams(location.search);if(UQ.get('resort')&&RCFG[UQ.get('resort')])store.set('jp.resort',UQ.get('resort'));
 const RES=RCFG[store.get('jp.resort','jasna')]?store.get('jp.resort','jasna'):'jasna',RC=RCFG[RES];useResort(RES);
 const SKEY=RES==='jasna'?'jp.set':'jp.set.'+RES;
-let S=Object.assign({start:RC.parks[0][0],area:RC.area,lw:'0.8',t0:'09:30',t1:'15:45',pace:'22',q:'3',over:{lifts:{},runs:{}},fav:[],first:[],warm:'30'},store.get(SKEY,{}));
+let S=Object.assign({start:RC.parks[0][0],area:RC.area,lw:'0.8',t0:'09:30',t1:'15:45',pace:'22',q:'3',over:{lifts:{},runs:{}},fav:[],first:[],warm:'30',till:RES==='stuhleck'},store.get(SKEY,{}));
 // Preset link, e.g. ?resort=stuhleck&park=A_BOT&first=8,9,3a,3,11,10&open=3a: applied once, then removed from the address.
 if(UQ.has('first')||UQ.has('park')||UQ.has('open')||UQ.has('start')){
   if(UQ.has('first'))S.first=UQ.get('first').split(',').filter(x=>RUNS.some(r=>r.id===x.split('@')[0]));
@@ -546,32 +557,41 @@ function choosePoi(type,from,t,st,used,cap){
     const sc=q+(type==='drink'&&p.out?0.75:0)-tr/15-(used.has(p.id)?1.5:0);if(!best||sc>best.sc)best={p,sc,tr}}
   return best;
 }
-function buildDay(start){
+function buildDay(start,skip){
   const st=eff(),c0=baseCfg();
   let cur=start?start.from:S.start,t=Math.max(start?start.t0:tm(S.t0),tm(st.open)),cov=Object.assign({},start&&start.cov0||{});
   const out={steps:[],uniq:0,tot:0,liftMin:0,skiMin:0,base:S.start,home:true,cov:{},avail:[],finish:null};
   const used=new Set();
   const q=[];
   if(D.now)q.push({forced:true,type:D.now.type,poi:POI[D.now.poi],min:D.now.type==='lunch'?75:45,label:D.now.type==='lunch'?'Lunch now':'Drink now'});
-  for(const s of STOPS){const c=S.stops[s.k];if(!c.on||D.done[s.k])continue;if(D.now&&D.now.type===s.type&&Math.abs(tm(c.at)-t)<100)continue;if(tm(c.at)+(s.type==='lunch'?90:60)<t)continue;q.push({k:s.k,type:s.type,at:tm(c.at),min:+c.min,label:s.label})}
+  for(const s of STOPS){const c=S.stops[s.k];if(!c.on||D.done[s.k]||(skip&&skip.has(s.k)))continue;if(D.now&&D.now.type===s.type&&Math.abs(tm(c.at)-t)<100)continue;if(tm(c.at)+(s.type==='lunch'?90:60)<t)continue;q.push({k:s.k,type:s.type,at:tm(c.at),min:+c.min,label:s.label})}
   q.sort((a,b)=>(a.forced?-1:b.forced?1:a.at-b.at));
   const add=r=>{out.steps.push(...r.steps);out.uniq+=r.uniq;out.tot+=r.tot;out.liftMin+=r.liftMin;out.skiMin+=r.skiMin;cov=r.cov;if(r.finish)t=r.finish;for(const a of r.avail)if(!out.avail.includes(a))out.avail.push(a)};
   // the skier's own opening runs come before any planned stop
-  if((S.first||[]).length&&!D.now){const r=plan(Object.assign({},c0,{from:cur,t0:t,end:tm(S.t1),cov0:cov,firstOnly:true}),st);if(r.steps.length){add(r);cur=r.ends}}
+  if((S.first||[]).length&&!D.now){const r=plan(Object.assign({},c0,{from:cur,t0:t,end:endT(),cov0:cov,firstOnly:true}),st);if(r.steps.length){add(r);cur=r.ends}}
   for(const s of q){
     const ch=s.poi?{p:s.poi}:choosePoi(s.type,cur,t,st,used);if(!ch)continue;const poi=ch.p;
     const end=s.forced?t+travel(st,cur,poi.node,t)+1:Math.max(s.at,t+travel(st,cur,poi.node,t)+1);
-    if(end===Infinity||(!s.forced&&end>tm(S.t1)-30))continue;
+    if(end===Infinity||(!s.forced&&end>endT()-30))continue;
+    // a stop that would leave no time to get back to the car is dropped
+    if(!s.forced&&end+s.min+2*poi.walk+travel(st,poi.node,S.start,end+s.min)>endT())continue;
+    // skiing until closing: a planned stop must leave the last half hour of lifts free
+    if(!s.forced&&S.till&&end+s.min+2*poi.walk>tm(OFF.close)-30)continue;
     const r=plan(Object.assign({},c0,{from:cur,home:poi.node,t0:t,end,cov0:cov,routeOnly:!!s.forced}),st);
     if(!r.home)continue;add(r);cur=poi.node;
     const t1=t+poi.walk;out.steps.push({t,end:t1+s.min+poi.walk,a:{k:'stop',poi,type:s.type,min:s.min,key:s.k,forced:!!s.forced,label:s.label},nw:0,all:0});
     t=t1+s.min+poi.walk;used.add(poi.id);
   }
-  const r=plan(Object.assign({},c0,{from:cur,t0:t,end:tm(S.t1),cov0:cov}),st);add(r);out.home=r.home;
+  const r=plan(Object.assign({},c0,{from:cur,t0:t,end:endT(),cov0:cov,endHigh:!!S.till}),st);add(r);out.home=r.home;
   out.cov=cov;out.finish=out.steps.length?out.steps[out.steps.length-1].end:null;
   return out;
 }
-function replan(){if(typeof PV!=="undefined"&&PV)pvClose();planId++;P=buildDay(D.base);if(D.ci>P.steps.length)D.ci=0;saveD();render()}
+// Lunch matters more than a drink: if lunch no longer fits, give up a drink first (the morning one, then the afternoon one).
+function dayPlan(base){let p=buildDay(base);const want=S.stops.lunch.on&&!D.done.lunch&&!(D.now&&D.now.type==='lunch');
+  const has=x=>x.steps.some(s=>s.a.k==='stop'&&s.a.type==='lunch');
+  if(want&&!has(p))for(const sk of [['am'],['pm'],['am','pm']]){const q=buildDay(base,new Set(sk));if(has(q)){p=q;break}}
+  return p}
+function replan(){if(typeof PV!=="undefined"&&PV)pvClose();planId++;P=dayPlan(D.base);if(D.ci>P.steps.length)D.ci=0;saveD();render()}
 
 /* ---------- GPS ---------- */
 let pos=null,act={mode:'none'},sim=false,lastLiftAlong={},watch=null;
@@ -582,8 +602,12 @@ function locate(p,acc){
   let lift=null,run=null;
   for(const id in FL){const r=nearLine(p,FL[id]);if(r.d<thr&&(!lift||r.d<lift.d))lift={id,...r}}
   for(const id in FR)for(const L of FR[id]){const r=nearLine(p,L);if(r.d<thr&&(!run||r.d<run.d))run={id,...r,L}}
-  let riding=false;
-  if(lift){const prev=lastLiftAlong[lift.id];riding=prev!==undefined&&lift.frac-prev.f>0.015&&Date.now()-prev.t<120000;lastLiftAlong[lift.id]={f:lift.frac,t:Date.now()}}
+  let riding=false,descending=false;
+  if(lift){const prev=lastLiftAlong[lift.id];const fresh=prev!==undefined&&Date.now()-prev.t<120000;
+    riding=fresh&&lift.frac-prev.f>0.015;const LL=LIFTS.find(x=>x.id===lift.id)||{};descending=fresh&&prev.f-lift.frac>0.015&&!(LL.k==='g'||LL.k==='f'||LL.down);
+    lastLiftAlong[lift.id]={f:lift.frac,t:Date.now()}}
+  // going down along a chairlift line is skiing the run beside it (only gondolas carry people down)
+  if(descending&&run)lift=null;
   if(lift&&riding)act={mode:'lift',id:lift.id,frac:lift.frac};   // moving along a lift beats being near a station
   else if(ad<90)act={mode:'at',node:at,d:ad};
   else if(lift&&(!run||lift.d+10<run.d))act={mode:'lift',id:lift.id,frac:lift.frac};
@@ -592,6 +616,8 @@ function locate(p,acc){
   // On a lift line that also runs along a piste, one fix can't tell riding from skiing: wait for the next fix
   // Mid-way along a lift line, one fix can't tell riding from skiing or standing nearby: wait for the next fix
   act.amb=!!(lift&&!riding&&act.mode!=='lift'&&lift.d<20&&lift.frac>0.05&&lift.frac<0.95)||!!(lift&&run&&!riding&&act.mode==='run');
+  // a re-plan made while on a run or lift covers that one go only: once you are somewhere else, the next lap counts as off-plan again
+  if(D.base&&D.base.via&&!act.amb&&(act.mode==='at'||act.mode==='lift'||act.mode==='run')&&act.mode+(act.id||act.node)!==D.base.via)D.base.via=null;
   if(run&&act.mode!=='lift'&&!act.amb){const b=D.buckets[run.id]=D.buckets[run.id]||Array(20).fill(0);b[Math.min(19,Math.floor(run.frac*20))]=1}
   follow();saveD();
   const before=P&&P.steps[D.ci]?instr(P.steps[D.ci].a):'',beforeNext=P&&P.steps[D.ci+1]?instr(P.steps[D.ci+1].a,P.steps[D.ci].a):'';
@@ -604,13 +630,14 @@ let lastAuto=0,offCount=0;
 function expectedNow(cur){const a=cur.a;const on=(act.mode==='lift'&&a.l&&a.l.id===act.id)||(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id));return on?cur.t+act.frac*(cur.end-cur.t):cur.t}
 function autoCheck(){
   if(!P||act.amb||Date.now()-lastAuto<150000)return false;const cur=P.steps[D.ci];if(!cur||cur.a.k==='stop')return false;
-  const n=nowMin();if(n<tm(OFF.open)-30||n>tm(S.t1))return false;
+  const n=nowMin();if(n<tm(OFF.open)-30||n>endT())return false;
   offCount=onPlan()?0:offCount+1;
   const diff=n-expectedNow(cur),late=diff>8,early=diff<-12,off=offCount>=2;
   if(!(late||early||off))return false;
   const h=hereStart();if(!h)return false;
-  D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0;lastAuto=Date.now();offCount=0;replan();
-  const el=$('off');el.style.display='block';el.textContent=(off?'You left the planned route':late?`You were ${Math.round(diff)} min behind`:`You were ${Math.round(-diff)} min ahead`)+`, so the plan was rebuilt from where you are. It still gets you back to ${NODES[S.start][0]} by ${S.t1}.`;
+  D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+(act.id||act.node)};D.ci=0;lastAuto=Date.now();offCount=0;replan();
+  const el=$('off');el.style.display='block';const again=act.mode==='run'&&(D.buckets[act.id]||[]).filter(Boolean).length>=17;
+  el.textContent=(off&&again?`Another lap of ${pub(act.id)}`:off?'You left the planned route':late?`You were ${Math.round(diff)} min behind`:`You were ${Math.round(-diff)} min ahead`)+`, so the plan was rebuilt from where you are. It still gets you back to ${NODES[S.start][0]} by ${S.till?'the end of the day':S.t1}.`;
   autoMsgAt=Date.now();return true;
 }
 let autoMsgAt=0;
@@ -882,7 +909,7 @@ $('pvR').addEventListener('input',e=>{if(!PV)return;PV.T=PV.t0+(+e.target.value/
 
 /* ---------- events ---------- */
 function seg(id,key){const el=$(id);const sync=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;sync();saveS();settingsChanged()});sync()}
-function settingsChanged(){if(D.base||nowMin()>tm(S.t0)){const h=hereStart();if(h&&pos){D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0}}replan();drawNet()}
+function settingsChanged(){if(D.base||nowMin()>tm(S.t0)){const h=hereStart();if(h&&pos){D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+(act.id||act.node)};D.ci=0}}replan();drawNet()}
 $('sStart').innerHTML=RC.parks.map(([v,t])=>`<button data-v="${v}">${esc(t)}</button>`).join('');
 if(!RC.areas)$('fArea').style.display='none';
 $('stopNote').textContent=RC.note;
@@ -900,16 +927,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.con
 const swipe=(el,dir,fn)=>{let x0=null,y0=0;el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY},{passive:true});
   el.addEventListener('touchend',e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>70&&Math.abs(dy)<50&&Math.sign(dx)===dir)fn()},{passive:true})};
 swipe($('top'),-1,openSheet);swipe(sheet,1,closeSheet);
+$('till').checked=!!S.till;$('t1').disabled=!!S.till;$('till').addEventListener('change',e=>{S.till=e.target.checked;$('t1').disabled=S.till;saveS();settingsChanged()});
 ['t0','t1','pace','q','warm'].forEach(id=>{$(id).value=S[id];$(id).addEventListener('change',()=>{S[id]=$(id).value;saveS();if(id==='t0'&&!D.base){replan();return}settingsChanged()})});
 $('bRe').addEventListener('click',()=>{const h=hereStart();if(!h){$('off').style.display='block';$('off').textContent=act.mode==='off'?'You are more than 3 km from the resort, so there is nothing to re-plan from yet. Use test mode in Settings to try it.':'No position yet. Allow location access, or turn on test mode in Settings and tap the map.';return}
-  D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0;replan()});
+  D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+(act.id||act.node)};D.ci=0;replan()});
 $('bDone').addEventListener('click',()=>{if(!P||D.ci>=P.steps.length)return;const a=P.steps[D.ci].a;
   if(a.k==='stop'){if(a.key)D.done[a.key]=true;if(a.forced)D.now=null;D.base={from:a.poi.node,t0:Math.max(nowMin(),P.steps[D.ci].t+5),cov0:covFrac(),via:'at'+a.poi.node};D.ci=0;replan();return}
   D.ci++;saveD();render()});
 function goNow(type){const st=eff();const h=hereStart()||(P&&P.steps[D.ci]?{from:stepFrom(P.steps[D.ci].a)||S.start,t0:Math.max(nowMin(),P.steps[D.ci].t)}:{from:S.start,t0:nowMin()});
   const ch=choosePoi(type,h.from,h.t0,st,new Set(),35);
   if(!ch){$('off').style.display='block';$('off').textContent='No open '+(type==='lunch'?'restaurant':'bar')+' within about 35 minutes from here.';return}
-  D.now={type,poi:ch.p.id};D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0;replan();
+  D.now={type,poi:ch.p.id};D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+(act.id||act.node)};D.ci=0;replan();
   $('off').style.display='block';$('off').textContent=`${ch.p.name} (${ch.p[type]}/10): ${ch.p.note} About ${Math.round(ch.tr)} min away. Tap “Finished – continue” when you are ready to ski on.`}
 $('bBeer').addEventListener('click',()=>goNow('drink'));
 $('bLunch').addEventListener('click',()=>goNow('lunch'));

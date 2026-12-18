@@ -195,7 +195,7 @@ function plan(cfg,st){
     const c=Object.assign({},cov0),k=Object.assign({},cnt0);for(const x of seq)if(x.a.k==='ski')for(const p of x.a.d.parts){c[p.id]=Math.max(c[p.id]||0,p.f);k[p.id]=(k[p.id]||0)+p.f}
     return {seq,cov:c,cnt:k,t:best.nt,n:best.d.to};
   }
-  let phase=cfg.phase||'new',switchAt=null;
+  let phase=cfg.phase||'new',switchAt=null;const hist=[{n,t,len:0}];
   for(let i=0;i<(cfg.routeOnly?0:300);i++){let b=null;
     if(cfg.firstOnly){b=goFirst(n,t,cov,cnt);if(!b)break}
     else if(phase==='new'){b=goFirst(n,t,cov,cnt)||search(n,t,cov,cnt,'new')||goFar(n,t,cov,cnt);if(!b){phase='fav';switchAt=t;
@@ -203,7 +203,16 @@ function plan(cfg,st){
       const R0=new Set([n]),Q0=[n];while(Q0.length){const x=Q0.shift();for(const e of E[x]||[])if(!R0.has(e.to)){R0.add(e.to);Q0.push(e.to)}}
       if(descs.some(d=>R0.has(d.from)&&d.parts.reduce((m,p)=>m+Math.max(0,p.f-(cov[p.id]||0))*p.len,0)>=50))phase='fill'}}
     if(phase==='fav'||phase==='fill')b=search(n,t,cov,cnt,'fav');
-    if(!b)break;for(const x of b.seq)x.ph=phase;seq.push(...b.seq);cov=b.cov;cnt=b.cnt;n=b.n;t=b.t}
+    if(!b)break;for(const x of b.seq)x.ph=phase;seq.push(...b.seq);cov=b.cov;cnt=b.cnt;n=b.n;t=b.t;hist.push({n,t,len:seq.length})}
+  // Finale: the last lift of the day should take you as high as possible, then ski down to the car.
+  if(cfg.endHigh&&!cfg.routeOnly){let fin=null;
+    const states=hist.concat(seq.map((x,i)=>({n:x.a.to,t:x.t+x.a.min,len:i+1})));
+    for(const h of states){if(h.t<close-150||!h.n)continue;const D0=dij(h.n,h.t);
+      for(const x in D0.arr){const ta=D0.arr[x];if(ta>close+5||!D0.prev[x]||D0.prev[x].a.k!=='up')continue;if(back(x,ta)>end)continue;
+        const el=NODES[x][1],rt=back(x,ta),sc=el+4*Math.min(rt,end);// 4 m of height ≈ 1 min more on the mountain
+        if(!fin||sc>fin.sc)fin={el,ta,h,x,D0,sc}}}
+    const keep=NODES[n][1]+4*Math.min(back(n,t),end);if(fin&&fin.sc>keep){seq.length=fin.h.len;n=fin.h.n;t=fin.h.t;
+      for(const p of pathTo(fin.D0,n,fin.x))seq.push({a:p.a,t:p.t,ph:'last'});n=fin.x;t=fin.ta}}
   const r=cfg.firstOnly?{t:back(n,t),path:[]}:route(n,t);if(r.t<Infinity)for(const p of r.path)seq.push({a:p.a,t:p.t});
   // replay for stats
   const c2=Object.assign({},cfg.cov0||{});let uniq=0,tot=0,liftMin=0,skiMin=0;

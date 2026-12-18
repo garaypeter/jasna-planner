@@ -79,3 +79,23 @@ describe('A deadline on an opening run', () => {
     assert.ok(i3 >= 0 && i3 < r.steps.indexOf(at11(r)));
   });
 });
+
+describe('Skiing until the lifts close (Stuhleck default)', () => {
+  const S = park => ({ start: park, area: 'X', lw: '0.8', t0: '08:45', t1: '15:45', pace: '22', q: '3', over: { lifts: {}, runs: { '3a': true } }, fav: [], first: [], warm: '30' });
+  test('it is on by default at Stuhleck', async () => {
+    const c = await loadApp({ t: '08:00', storage: { 'jp.resort': 'stuhleck' } });
+    assert.equal(c.T.S.till, true);
+  });
+  test('from P4 Promibahn: the last lift goes to the summit just before closing, then ski down to the car', async () => {
+    const c = await loadApp({ t: '08:00', storage: { 'jp.resort': 'stuhleck', 'jp.set.stuhleck': { ...S('B_BOT'), till: true } } });
+    const st = c.T.P.steps, ups = st.filter(s => s.a.k === 'up'), last = ups.at(-1);
+    assert.equal(last.a.l.to, 'C_TOP', `last lift ${last.a.l.id}`);
+    assert.ok(last.t >= c.T.tm('15:30') && last.t <= c.T.tm('16:00'), `boarded ${c.T.hm(last.t)}`);
+    assert.ok(c.T.P.home && st.at(-1).a.k === 'ski', 'skis down to the car');
+    assert.ok(c.T.P.finish > c.T.tm('16:00'), 'skiing past closing time on the way down');
+  });
+  test('switched off, the set time applies', async () => {
+    const c = await loadApp({ t: '08:00', storage: { 'jp.resort': 'stuhleck', 'jp.set.stuhleck': { ...S('B_BOT'), till: false } } });
+    assert.ok(c.T.P.finish <= c.T.tm('15:45'));
+  });
+});
