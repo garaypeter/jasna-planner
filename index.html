@@ -94,15 +94,15 @@ h2{font-size:20px;font-weight:800;margin:0}
 .mapw.pvon #map{height:min(72vh,640px)}
 .pvleg{display:flex;gap:12px;font-size:12px;color:var(--mut);margin-top:4px}.pvleg i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:4px}
 #pv[hidden]{display:none}
-.pvt{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.35}
+.pvt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;line-height:1.35}
 .pvt b{font-size:18px;font-variant-numeric:tabular-nums}
-.pvt>span{flex:1;min-width:0;max-height:2.7em;overflow:hidden}
+.pvt>span{flex:1;order:3;flex-basis:100%;min-width:0;max-height:2.7em;overflow:hidden}
 .pvt button,.pvc button{border:0;background:var(--bg);color:var(--ink);border-radius:10px;min-width:44px;min-height:40px;font-weight:800;cursor:pointer}
 .pvc{display:flex;align-items:center;gap:8px;margin-top:4px}
 .pvc input{flex:1;accent-color:var(--acc)}
 </style>
 <div class="mapw"><div id="map" role="application" aria-label="Piste map with your position"></div>
-<div id="pv" hidden><div class="pvt"><b id="pvClock">09:00</b><span id="pvTxt"></span><button id="pvX" aria-label="Close preview">✕</button></div>
+<div id="pv" hidden><div class="pvt"><b id="pvClock">09:00</b><small id="pvGo" style="color:var(--mut);white-space:nowrap"></small><span id="pvTxt"></span><button id="pvX" aria-label="Close preview" style="margin-left:auto">✕</button></div>
 <div class="pvc"><button id="pvPlay" aria-label="Play">▶</button><input type="range" id="pvR" min="0" max="1000" value="0" aria-label="Time of day"><button id="pvSp" aria-label="Playback speed">1×</button></div><div class="pvleg"><span><i style="background:#7b2ff7"></i>new runs</span><span><i style="background:#00a39a"></i>repeats</span><span><i style="background:#ffb703"></i>now</span></div></div>
 <div class="mapbtn"><button id="bPrev" aria-label="Preview the day" style="font-size:20px">▶︎</button><button id="bMe" aria-label="Centre on me">◎</button><button id="bAll" aria-label="Show whole resort">⤢</button></div></div>
 
@@ -139,6 +139,7 @@ details.sec summary{cursor:pointer;font-weight:800;font-size:16px;min-height:40p
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
 .f label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:5px}
 .f select,.f input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+#sum .k b{white-space:nowrap}#sum .k b i.u{display:inline;font-style:normal;font-size:.62em;font-weight:700;color:inherit;margin:0}
 .favs{display:flex;flex-wrap:wrap;gap:6px}
 .favs button{min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px 0 6px;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px}
 .favs button i{font-style:normal;min-width:20px;height:20px;border-radius:10px;background:var(--band);color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
@@ -789,7 +790,8 @@ function render(){
   if(!GEO&&pos)where='Map data still loading – position not matched yet';
   $('where').textContent=where;
   const doneM=Object.entries(covFrac()).reduce((s,[id,f])=>s+f*RUN[id].len,0);
-  $('sum').innerHTML=[['hi',km(doneM)+' km','skied today'],['',km(P.uniq)+' km','new runs to come'],['',Math.round(P.liftMin)+' min','on lifts'],['',P.finish?hm(P.finish):'–','back at the car']].map(([c,b,s])=>`<div class="k ${c}"><b>${b}</b><span>${s}</span></div>`).join('');
+  let toGo=0,newGo=0;P.steps.forEach((s,i)=>{if(i>=D.ci&&s.a.k==='ski'){toGo+=s.all;newGo+=s.nw}});
+  $('sum').innerHTML=[['hi',km(doneM)+'<i class="u"> km</i>','skied today'],['',km(toGo)+'<i class="u"> km</i>',`to go · ${km(newGo)} new`],['',Math.round(P.liftMin)+' min','on lifts'],['',P.finish?hm(P.finish):'–','back at the car']].map(([c,b,s])=>`<div class="k ${c}"><b>${b}</b><span>${s}</span></div>`).join('');
   const ch=[];st.forEach((s,i)=>{if(!ch.length||(s.a.k==='up'&&ch[ch.length-1].last==='ski'))ch.push({st:[],last:null});const c=ch[ch.length-1];c.st.push({s,i});c.last=s.a.k==='stop'?'ski':s.a.k});
   const sig=c=>c.st.map(({s})=>s.a.k==='ski'?s.a.d.parts.map(x=>x.id).join('+'):s.a.k+(s.a.l?s.a.l.id:s.a.to)).join('>');
   const grp=[];for(const c of ch){const fresh=c.st.some(({s})=>s.nw>50||s.a.k==='stop')||c.st.some(({i})=>i>=D.ci-1&&i<=D.ci+1);const g=grp[grp.length-1];const m=c.st.reduce((a,{s})=>a+s.all,0);
@@ -854,7 +856,8 @@ function pvTick(now){if(!PV||!PV.play)return;const dt=Math.min(.25,(now-PV.last)
 function pvShow(){
   const T=PV.T;let k=PV.segs.findIndex(g=>T<g.s.end);if(k<0)k=PV.segs.length-1;const g=PV.segs[k];
   const f=g.s.end>g.s.t?Math.max(0,Math.min(1,(T-g.s.t)/(g.s.end-g.s.t))):0,p=pvAt(g,f);
-  $('pvClock').textContent=hm(Math.floor(T));$('pvR').value=Math.round((T-PV.t0)/Math.max(1,PV.t1-PV.t0)*1000);
+  $('pvClock').textContent=hm(Math.floor(T));
+  let go=0;for(const x of PV.segs)if(x.s.a.k==='ski')go+=x.s.all*Math.max(0,Math.min(1,(x.s.end-T)/((x.s.end-x.s.t)||1)));$('pvGo').textContent=km(go)+' km to go';$('pvR').value=Math.round((T-PV.t0)/Math.max(1,PV.t1-PV.t0)*1000);
   if(k!==PV.cur){PV.cur=k;$('pvTxt').innerHTML=(g.s.ph==='fav'?'⭐ ':'')+(T<g.s.t?'Then: ':'')+stepTitle(g.s.a);
     if(PV.hl){PV.hl.clearLayers();if(g.pts.length>1)L.polyline(pieces(g.pts,!!g.s.a.lift),{color:'#ffb703',weight:10,opacity:.8,interactive:false}).addTo(PV.hl)}}
   if(map&&p){PV.m.setLatLng(ll(p));if(PV.play&&!map.getBounds().pad(-0.15).contains(ll(p)))map.panTo(ll(p),{animate:true})}}
