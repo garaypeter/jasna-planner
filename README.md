@@ -2,6 +2,8 @@
 
 A phone web app for skiing Jasná Nízke Tatry (Mt Chopok, Slovakia). It plans the order of lifts and runs that skis the most open pistes with the least time on lifts, with planned stops for drinks and lunch at the best-rated huts, follows you by GPS, re-plans automatically when you run early, late or off the route, and has *Beer now* / *Lunch now* buttons.
 
+**Voice guidance** (🔊 button): spoken only at decision points, driven by GPS: the instruction at each lift or junction (with turn direction from the lift or run geometry), "arriving at…" near the top of each lift, a heads-up about 200 m before the end of a run when you need to turn off or take a lift, a notice when the plan changes, and arrival at a food or drink stop. Straight-on continuations and progress along a run are not announced. Tap the big instruction to hear it again. The screen is kept awake while voice is on.
+
 To try it at home: add `?t=10:30` to the address to fake the clock, then turn on *Test mode* in Settings and tap the map to move.
 
 Open it at **https://garaypeter.github.io/jasna-planner/** and use *Add to Home Screen* to install it.

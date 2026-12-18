@@ -46,15 +46,20 @@ h2{font-size:20px;font-weight:800;margin:0}
 .now .when{margin-top:8px;font-size:14px;font-weight:600}
 .when .late{color:#ffb4b4}.when .early{color:#9ff0c0}
 .acts{display:flex;gap:10px;margin-top:12px}.acts .btn{flex:1}
+button.chip{border:0;color:#fff;cursor:pointer;min-height:32px;font:600 12px Montserrat,sans-serif}
+button.chip[aria-pressed=true]{background:#3ddc84;color:#06301a}
+#vLast{margin-top:6px;font-size:13px;color:#b9c9ea;min-height:1em}
+.now .big{cursor:pointer}
 #off{display:none;margin-top:10px;background:#ffb70326;border-radius:10px;padding:10px 12px;font-size:14px}
 </style>
 <header class="top"><div class="wrap">
-<div class="bar"><h1>Jasná</h1><span class="chip" id="cStat"><i></i><span>Status…</span></span><span class="chip" id="cGps"><i></i><span>GPS off</span></span></div>
+<div class="bar"><h1>Jasná</h1><span class="chip" id="cStat"><i></i><span>Status…</span></span><span class="chip" id="cGps"><i></i><span>GPS off</span></span><button class="chip vbtn" id="bVoice" aria-pressed="false">🔇 Voice off</button></div>
 <div class="now" id="now">
 <small id="nLbl">Next</small>
 <div class="big" id="nBig">Loading plan…</div>
 <div class="then" id="nThen"></div>
 <div class="when" id="nWhen"></div>
+<div id="vLast" aria-live="polite"></div>
 <div id="off"></div>
 <div class="acts"><button class="btn p" id="bRe">Re-plan from here</button><button class="btn s" id="bDone">Done ✓</button></div>
 <div class="acts"><button class="btn s" id="bBeer">🍺 Beer now</button><button class="btn s" id="bLunch">🍽 Lunch now</button></div>
@@ -244,12 +249,12 @@ function buildDay(start){
   out.cov=cov;out.finish=out.steps.length?out.steps[out.steps.length-1].end:null;
   return out;
 }
-function replan(){P=buildDay(D.base);if(D.ci>P.steps.length)D.ci=0;saveD();render()}
+function replan(){planId++;P=buildDay(D.base);if(D.ci>P.steps.length)D.ci=0;saveD();render()}
 
 /* ---------- GPS ---------- */
 let pos=null,act={mode:'none'},sim=false,lastLiftAlong={},watch=null;
 function locate(p,acc){
-  pos={p,acc,ts:Date.now()};
+  pos={p,acc,ts:Date.now()};track.push(p);if(track.length>8)track.shift();
   let at=null,ad=Infinity;for(const n in NC){const d=Math.hypot(p[0]-NC[n][0],p[1]-NC[n][1]);if(d<ad){ad=d;at=n}}
   const thr=Math.max(35,Math.min(acc||0,80));
   let lift=null,run=null;
@@ -267,8 +272,11 @@ function locate(p,acc){
   act.amb=!!(lift&&!riding&&act.mode!=='lift'&&lift.d<20&&lift.frac>0.05&&lift.frac<0.95)||!!(lift&&run&&!riding&&act.mode==='run');
   if(run&&act.mode!=='lift'&&!act.amb){const b=D.buckets[run.id]=D.buckets[run.id]||Array(20).fill(0);b[Math.min(19,Math.floor(run.frac*20))]=1}
   follow();saveD();
-  if(!autoCheck())render();
+  const before=P&&P.steps[D.ci]?instr(P.steps[D.ci].a):'',beforeNext=P&&P.steps[D.ci+1]?instr(P.steps[D.ci+1].a,P.steps[D.ci].a):'';
+  const re=autoCheck();if(!re)render();
   drawMe();
+  if(re){const cur=P.steps[D.ci];const now=cur?instr(cur.a):'';if(now!==before&&now!==beforeNext)say('Change of plan: '+now+'.')}
+  voiceTick();
 }
 let lastAuto=0,offCount=0;
 function expectedNow(cur){const a=cur.a;const on=(act.mode==='lift'&&a.l&&a.l.id===act.id)||(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id));return on?cur.t+act.frac*(cur.end-cur.t):cur.t}
@@ -287,7 +295,7 @@ let autoMsgAt=0;
 function follow(){
   if(!P||act.amb)return;const st=P.steps;
   for(let i=D.ci;i<Math.min(st.length,D.ci+8);i++){const a=st[i].a;
-    const hit=(act.mode==='lift'&&a.l&&a.l.id===act.id)||(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id))||(act.mode==='at'&&stepFrom(a)===act.node&&i>D.ci);
+    const hit=(act.mode==='lift'&&a.l&&a.l.id===act.id)||(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id))||(act.mode==='at'&&stepFrom(a)===act.node&&i>D.ci&&stepFrom(st[D.ci].a)!==act.node);
     if(hit){for(let j=D.ci;j<i;j++){const b=st[j].a;if(b.k==='stop'){if(b.key)D.done[b.key]=true;if(b.forced)D.now=null}}D.ci=i;return}}
 }
 const stepFrom=a=>a.k==='up'?a.l.from:a.k==='down'?a.l.to:a.k==='ski'?a.d.from:a.k==='stop'?a.poi.node:null;
@@ -306,6 +314,70 @@ function hereStart(){
   if(act.mode==='at'||act.mode==='off')return {from:act.node,t0:now+(act.mode==='off'?5:0)};
   return null;
 }
+
+/* ---------- voice guidance ---------- */
+let voice=false,said=new Set(),track=[],wake=null,planId=0;
+const sp=id=>String(id).replace(/^(\d+)([a-d])$/i,(m,n,l)=>n+' '+l.toUpperCase());
+const bearing=(a,b)=>(Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI+360)%360;
+const COMPASS=['north','north-east','east','south-east','south','south-west','west','north-west'];
+const compass=b=>COMPASS[Math.round(b/45)%8];
+const recent=new Map();
+function say(text,key){
+  if(key){if(said.has(key))return;said.add(key)}
+  const core=text.replace(/^Change of plan: /,'').toLowerCase();for(const [t,at] of recent)if(Date.now()-at<180000&&(t===core||t.includes(core.replace(/\.$/,''))))return;recent.set(core,Date.now());
+  $('vLast').textContent='🔊 '+text;
+  if(!voice||!window.speechSynthesis)return;
+  try{const u=new SpeechSynthesisUtterance(text);u.lang='en-GB';u.rate=1;const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(v.length)u.voice=v.find(x=>/GB|UK/i.test(x.lang+x.name))||v[0];speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+}
+async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(voice&&document.visibilityState==='visible')keepAwake(true)});
+// direction leaving node n for step a: bearing of the first ~120 m of its line
+function outBearing(n,a){
+  const c=NC[n];if(!c)return null;let lines=[];
+  if(a.k==='up'&&FL[a.l.id])lines=[FL[a.l.id]];
+  else if(a.k==='down'&&FL[a.l.id])lines=[{P:FL[a.l.id].P.slice().reverse()}];
+  else if(a.k==='ski')lines=FR[a.d.parts[0].id]||[];
+  else if(a.k==='stop'||a.k==='walk')return null;
+  let best=null;
+  for(const L of lines)for(const P of [L.P,L.P.slice().reverse()]){const d=Math.hypot(P[0][0]-c[0],P[0][1]-c[1]);if(!best||d<best.d)best={d,P}}
+  if(!best||best.d>250)return null;const P=best.P;let acc=0,q=P[P.length-1];
+  for(let i=1;i<P.length;i++){acc+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(acc>=120){q=P[i];break}}
+  return bearing(P[0],q);
+}
+function inBearing(){if(act.mode==='lift'&&FL[act.id]){const P=FL[act.id].P;return bearing(P[P.length-2],P[P.length-1])}
+  for(let i=track.length-2;i>=0;i--){const a=track[i],b=track[track.length-1];if(Math.hypot(b[0]-a[0],b[1]-a[1])>25)return bearing(a,b)}return null}
+function turnWords(inB,outB){if(outB==null)return '';const c='heading '+compass(outB);if(inB==null)return c;let d=((outB-inB+540)%360)-180;const ad=Math.abs(d);
+  const t=ad<25?'straight on':ad<60?(d>0?'bear right':'bear left'):ad<150?(d>0?'turn right':'turn left'):'turn back';return t+', '+c}
+function instr(a,prev){
+  if(a.k==='up')return `take lift ${sp(a.l.id)} up to ${NODES[a.l.to][0]}`;
+  if(a.k==='down')return `ride lift ${sp(a.l.id)} down to ${NODES[a.l.from][0]}`;
+  if(a.k==='walk')return `walk over to ${NODES[a.to][0]}`;
+  if(a.k==='stop')return `stop for ${a.type==='lunch'?'lunch':'a drink'} at ${a.poi.name}`;
+  const main=a.d.parts.filter(p=>p.f>=0.5);const r=(main[0]||a.d.parts[0]).id;
+  return `${prev&&prev.k==='ski'?'continue onto':'ski'} run ${sp(r)}, ${RUN[r].name.split(' – ')[0]}, to ${NODES[a.d.to][0]}`;
+}
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+function voiceTick(){
+  if(!P||!P.steps.length)return;const st=P.steps,i=D.ci,cur=st[i],nx=st[i+1];if(!cur)return;const k=planId+':'+i;
+  const node=stepFrom(cur.a);
+  // at the start of the current step
+  if(act.mode==='at'&&act.node===node){
+    if(cur.a.k==='stop')say(`You've reached ${cur.a.poi.name}. Enjoy! Tap finished when you're ready to ski on.`,k+':arr');
+    else say(cap(instr(cur.a,st[i-1]&&st[i-1].a))+(turnWords(inBearing(),outBearing(node,cur.a))?', '+turnWords(inBearing(),outBearing(node,cur.a)):'')+'.',k+':start');
+    return;
+  }
+  if(!nx)return;
+  const end=cur.a.k==='up'?cur.a.l.to:cur.a.k==='down'?cur.a.l.from:cur.a.k==='ski'?cur.a.d.to:null;if(!end)return;
+  const onCur=(act.mode==='lift'&&cur.a.l&&cur.a.l.id===act.id)||(act.mode==='run'&&cur.a.k==='ski'&&cur.a.d.parts.some(p=>p.id===act.id));
+  if(!onCur)return;
+  const tw=turnWords(cur.a.l?inBearing():inBearing(),outBearing(end,nx.a));
+  if(act.mode==='lift'&&act.frac>0.75){say(`Arriving at ${NODES[end][0]}. Then ${instr(nx.a,cur.a)}${tw?', '+tw:''}.`,k+':top');return}
+  if(act.mode==='run'&&NC[end]&&pos){const d=Math.hypot(pos.p[0]-NC[end][0],pos.p[1]-NC[end][1]);
+    if(d<220){if(nx.a.k==='ski'&&/^straight on/.test(tw))return;const m=Math.max(50,Math.round(d/50)*50);say(`In about ${m} metres, at ${NODES[end][0]}, ${instr(nx.a,cur.a)}${tw?', '+tw:''}.`,k+':near')}}
+}
+$('bVoice').addEventListener('click',e=>{voice=!voice;const b=e.currentTarget;b.setAttribute('aria-pressed',voice);b.textContent=voice?'🔊 Voice on':'🔇 Voice off';store.set('jp.voice',voice);keepAwake(voice);
+  if(voice){said.clear();said.add(planId+':'+D.ci+':start');const cur=P&&P.steps[D.ci];say('Voice guidance on.'+(cur?' '+cap(instr(cur.a,P.steps[D.ci-1]&&P.steps[D.ci-1].a))+'.':''))}else if(window.speechSynthesis)speechSynthesis.cancel()});
+$('nBig').addEventListener('click',()=>{const cur=P&&P.steps[D.ci];if(!cur)return;const n=stepFrom(cur.a);const tw=turnWords(inBearing(),outBearing(n,cur.a));say(cap(instr(cur.a,P.steps[D.ci-1]&&P.steps[D.ci-1].a))+(tw?', '+tw:'')+'.')});
 
 /* ---------- map ---------- */
 let map=null,LG={},meM=null,meC=null,planL=null;
