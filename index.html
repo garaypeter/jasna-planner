@@ -328,6 +328,11 @@ function plan(cfg,st){
 }
 
 const $=id=>document.getElementById(id);
+// Inside the iPhone app (Capacitor): native background GPS and speech, data fetched from the website
+const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+const PLUG={};const plug=n=>NATIVE?(PLUG[n]=PLUG[n]||(CAP.registerPlugin?CAP.registerPlugin(n):CAP.Plugins&&CAP.Plugins[n])||null):null;
+// the app normally loads the live website; if that fails it falls back to its bundled copy, which fetches data from the website
+const DATA=NATIVE&&!/github\.io$/.test(location.host)?'https://garaypeter.github.io/ski-assist/':'';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const km=m=>(m/1000).toFixed(1).replace(/\.0$/,'');
 // what the signs say: sections like 1·B or 8·P carry their parent's number, 1bR is the red part of 1b
@@ -358,7 +363,7 @@ let OFF={updated:'',open:'08:30',close:'15:30',lifts:{},runs:{}},statAt=0;
 const offv=(o,x)=>x.id in o?!!o[x.id]:!!o[x.sid||x.id];
 const eff=()=>{const l={},r={};for(const x of LIFTS){const k=x.sid||x.id;l[x.id]=k in S.over.lifts?S.over.lifts[k]:offv(OFF.lifts,x)}for(const x of RUNS){const k=x.sid||x.id;r[x.id]=k in S.over.runs?S.over.runs[k]:offv(OFF.runs,x)}return {lifts:l,runs:r,open:OFF.open,close:OFF.close}};
 async function loadStatus(){
-  try{const r=await fetch(RC.status+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
+  try{const r=await fetch(DATA+RC.status+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
     if(d&&d.lifts&&d.runs){OFF={updated:String(d.updated||''),open:/^\d\d:\d\d$/.test(d.open)?d.open:'08:30',close:/^\d\d:\d\d$/.test(d.close)?d.close:'15:30',lifts:d.lifts,runs:d.runs};statAt=Date.now();store.set('jp.status.'+RES,OFF)}}
   catch(e){const c=store.get('jp.status.'+RES,null);if(c)OFF=c}
   const ch=$('cStat');ch.className='dot '+(statAt?'ok':'bad');ch.lastElementChild.textContent=OFF.updated?OFF.updated.replace(/^\d+\.\d+\.\d{4}\s*/,''):'No status';ch.title='Lift status updated '+(OFF.updated||'–');
@@ -374,7 +379,8 @@ function prepLine(pts){const P=pts.map(xy),cum=[0];for(let i=1;i<P.length;i++)cu
 function nearLine(p,L){let bd=Infinity,ba=0;const P=L.P;for(let i=1;i<P.length;i++){const [ax,ay]=P[i-1],[bx,by]=P[i];const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy||1;let t=((p[0]-ax)*dx+(p[1]-ay)*dy)/l2;t=Math.max(0,Math.min(1,t));const d=Math.hypot(p[0]-ax-t*dx,p[1]-ay-t*dy);if(d<bd){bd=d;ba=L.cum[i-1]+t*Math.sqrt(l2)}}return {d:bd,frac:L.len?ba/L.len:0}}
 const FL={},FR={};// lift lines, run lines (arrays)
 async function loadGeo(){
-  try{const r=await fetch(RC.geo,{cache:'no-cache'});if(!r.ok)throw 0;GEO=await r.json()}catch(e){GEO=null}
+  try{const r=await fetch(DATA+RC.geo,{cache:'no-cache'});if(!r.ok)throw 0;GEO=await r.json()}catch(e){GEO=null}
+  if(!GEO&&NATIVE){try{const r=await fetch(RC.geo);if(r.ok)GEO=await r.json()}catch(e){}}
   if(!GEO)return;
   for(const id in GEO.lifts||{})if(GEO.lifts[id].length>1)FL[id]=prepLine(GEO.lifts[id]);
   for(const id in GEO.runs||{})FR[id]=(GEO.runs[id]||[]).filter(l=>l.length>1).map(prepLine);
@@ -511,6 +517,13 @@ function follow(){
 const stepFrom=a=>a.k==='up'?a.l.from:a.k==='down'?a.l.to:a.k==='ski'?a.d.from:a.k==='stop'?a.poi.node:null;
 const onPlan=()=>{if(!P||act.mode==='none'||act.mode==='at'||act.mode==='off')return true;if(D.base&&D.base.via===act.mode+act.id)return true;const st=P.steps;for(let i=Math.max(0,D.ci-1);i<Math.min(st.length,D.ci+3);i++){const a=st[i].a;if(act.mode==='lift'&&a.l&&a.l.id===act.id)return true;if(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id))return true}return false};
 function startGps(){
+  const BG=plug('BackgroundGeolocation');
+  if(BG){   // keeps delivering positions with the screen off (iOS "Always" location + background mode)
+    BG.addWatcher({backgroundTitle:'Ski Assist is guiding you',backgroundMessage:'Voice guidance continues with the screen off.',requestPermissions:true,stale:false,distanceFilter:5},
+      (loc,err)=>{if(err){gpsChip('bad',err.code==='NOT_AUTHORIZED'?'Location blocked':'No GPS fix');return}if(sim||!loc)return;
+        gpsChip('ok','GPS ±'+Math.round(loc.accuracy)+' m');locate(xy([loc.latitude,loc.longitude]),loc.accuracy)}).catch(()=>gpsChip('bad','No GPS'));
+    return;
+  }
   if(!('geolocation' in navigator)){gpsChip('bad','No GPS');return}
   watch=navigator.geolocation.watchPosition(g=>{if(sim)return;gpsChip('ok','GPS ±'+Math.round(g.coords.accuracy)+' m');locate(xy([g.coords.latitude,g.coords.longitude]),g.coords.accuracy)},
     e=>gpsChip('bad',e.code===1?'Location blocked':'No GPS fix'),{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
@@ -539,10 +552,13 @@ function say(text,key){
   if(key){if(said.has(key))return;said.add(key)}
   const core=text.replace(/^Change of plan: /,'').toLowerCase();for(const [t,at] of recent)if(Date.now()-at<180000&&(t===core||t.includes(core.replace(/\.$/,''))))return;recent.set(core,Date.now());
   $('vLast').textContent='🔊 '+text;
-  if(!voice||!window.speechSynthesis)return;
+  if(!voice)return;
+  const TTS=plug('TextToSpeech');
+  if(TTS){TTS.stop().catch(()=>{}).finally(()=>TTS.speak({text,lang:'en-GB',rate:1,category:'playback',queueStrategy:0}).catch(()=>{}));return}
+  if(!window.speechSynthesis)return;
   try{const u=new SpeechSynthesisUtterance(text);u.lang='en-GB';u.rate=1;const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(v.length)u.voice=v.find(x=>/GB|UK/i.test(x.lang+x.name))||v[0];speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
 }
-async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+async function keepAwake(on){if(NATIVE)return;try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}if(!on&&wake){await wake.release();wake=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(voice&&document.visibilityState==='visible')keepAwake(true)});
 // direction leaving node n for step a: bearing of the first ~120 m of its line
 function outBearing(n,a){
@@ -751,7 +767,7 @@ const READY=(async()=>{
   await loadGeo();drawNet();drawPlan();if(map&&!pos)fitAll();
   startGps();
   setInterval(async()=>{const before=JSON.stringify(OFF);await loadStatus();if(JSON.stringify(OFF)!==before){cols();settingsChanged()}else render()},5*60000);
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(!NATIVE&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 // Test hook: only active when the test runner sets window.__JP_TEST__ before the app loads.
 if(window.__JP_TEST__)Object.defineProperties(window.__JP_TEST__,Object.getOwnPropertyDescriptors({READY,get P(){return P},get D(){return D},get S(){return S},get act(){return act},get OFF(){return OFF},NC,ll,xy,eff,nowMin,POI,POIS,LIFTS,RUNS,NODES,tm,hm,get GEO(){return GEO}}));

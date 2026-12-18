@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ski Assist</title>
+<meta name="description" content="Ski Assist: live ski-day planner with GPS and voice guidance for Jasná (Slovakia) and Stuhleck (Austria): where you are, which lift or run is next, and where to stop for a drink.">
+<meta name="theme-color" content="#0b2a5b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ski Assist">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef3fb,#07122a);--card:light-dark(#fff,#0e1f40);--ink:light-dark(#0a1a35,#e9eefa);--mut:light-dark(#566886,#9badcd);--line:light-dark(#d9e2ef,#1f3560);--band:#0b2a5b;--blue:#1d63e0;--red:#d9252e;--ok:#169a50;--acc:#ffb703;--warn:light-dark(#fff3d6,#3a2b06)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Montserrat,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:0 14px}
+h2{font-size:20px;font-weight:800;margin:0}
+.b{display:inline-flex;align-items:center;justify-content:center;min-width:2.5em;height:24px;padding:0 6px;border-radius:12px;font-size:13px;font-weight:700;color:#fff;flex:none}
+.b.e{background:var(--blue)}.b.m{background:var(--red)}.b.d{background:#111;box-shadow:inset 0 0 0 1px #fff4}.b.l{background:light-dark(#e3eaf6,#1b3158);color:var(--ink);border-radius:6px}
+.btn{min-height:48px;border-radius:12px;border:0;padding:0 16px;font-weight:700;cursor:pointer}
+.btn.p{background:var(--acc);color:#1a1200}.btn.s{background:#ffffff22;color:#fff}.btn.g{background:var(--card);border:1px solid var(--line);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 0 12px;touch-action:pan-y}
+.bar{display:flex;align-items:center;gap:8px}
+.rname{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:0;background:none;border:0;color:#fff;padding:0;min-height:40px;cursor:pointer;text-align:left}
+.rname b{font-size:20px;font-weight:800;line-height:1.15}.rname small{font-size:11px;color:#9fb4dd;font-weight:700;letter-spacing:.02em;order:-1}
+.dot{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#c9d6f2}
+.dot i{width:9px;height:9px;border-radius:50%;background:#f5b400;flex:none}.dot.ok i{background:#3ddc84}.dot.bad i{background:#ff5c5c}
+.ib{width:42px;height:42px;border-radius:12px;border:0;background:#ffffff1a;color:#fff;font-size:19px;cursor:pointer;flex:none;display:grid;place-items:center}
+.ib[aria-pressed=true]{background:#3ddc84;color:#06301a}
+.whereT{margin-top:8px;font-size:14px;font-weight:700;color:#ffd166;display:flex;gap:6px;align-items:center}
+.now small{display:block;font-size:12px;color:#9fb4dd;font-weight:700;text-transform:none;margin-top:8px}
+.now .big{font-size:clamp(22px,6.2vw,30px);font-weight:800;line-height:1.15;margin:2px 0 4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;cursor:pointer}
+.now .then{color:#dce6fa;font-size:15px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.now .when{margin-top:6px;font-size:13px;font-weight:600;color:#c9d6f2}
+.when .late{color:#ffb4b4}.when .early{color:#9ff0c0}
+#vLast{margin-top:4px;font-size:13px;color:#9fb4dd;min-height:0}#vLast:empty{display:none}
+#off{display:none;margin-top:8px;background:#ffb70326;border-radius:10px;padding:9px 12px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.stats .k{background:#ffffff14;border-radius:10px;padding:7px 8px}.stats .k b{display:block;font-size:17px;font-weight:800;line-height:1.2}.stats .k span{display:block;font-size:11px;color:#b9c9ea;line-height:1.25}
+.stats .k.hi{background:#ffffff2b}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.acts button{min-height:58px;border-radius:12px;border:0;background:#ffffff22;color:#fff;font:700 13px Montserrat,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
+.acts button span{font-size:20px;line-height:1}
+.acts button.p{background:var(--acc);color:#1a1200}
+</style>
+<header class="top" id="top"><div class="wrap">
+<div class="bar">
+<button class="rname" id="bRes" aria-label="Resort and settings"><b><span id="rTitle">Ski Assist</span> ▾</b><small>SKI ASSIST</small></button>
+<span class="dot" id="cStat" title="Lift status"><i></i><span>Status…</span></span>
+<span class="dot" id="cGps" title="GPS"><i></i><span>GPS</span></span>
+<button class="ib" id="bVoice" aria-pressed="false" aria-label="Voice guidance">🔇</button>
+<button class="ib" id="bSet" aria-label="Settings">⚙</button>
+</div>
+<div class="now" id="now">
+<div class="whereT"><span aria-hidden="true">📍</span><span id="where">Locating…</span></div>
+<small id="nLbl">Next</small>
+<div class="big" id="nBig">Loading plan…</div>
+<div class="then" id="nThen"></div>
+<div class="when" id="nWhen"></div>
+<div id="vLast" aria-live="polite"></div>
+<div id="off"></div>
+<div class="stats" id="sum"></div>
+<div class="acts">
+<button class="p" id="bRe"><span>↻</span>Re-plan</button>
+<button id="bBeer"><span>🍺</span>Beer now</button>
+<button id="bLunch"><span>🍽</span>Lunch now</button>
+<button id="bDone"><span>✓</span>Done</button>
+</div>
+</div>
+</div></header>
+
+<style>
+.mapw{position:relative}
+#map{height:min(48vh,440px);background:#dfe7f2}
+.mapbtn{position:absolute;right:10px;bottom:10px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.mapbtn button{width:48px;height:48px;border-radius:12px;border:0;background:var(--card);color:var(--ink);box-shadow:0 2px 8px #0004;font-weight:800;cursor:pointer}
+.leaflet-container{font-family:inherit}
+</style>
+<div class="mapw"><div id="map" role="application" aria-label="Piste map with your position"></div>
+<div class="mapbtn"><button id="bMe" aria-label="Centre on me">◎</button><button id="bAll" aria-label="Show whole resort">⤢</button></div></div>
+
+<style>
+main{padding:16px 0 30px}
+.card{background:var(--card);border-radius:14px;padding:14px}
+ol{list-style:none;margin:8px 0 0;padding:0}
+ol li{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 6px;border-top:1px solid var(--line);border-radius:6px}
+ol li time{font-weight:700;font-size:14px}
+ol li .t{font-size:15px;font-weight:600;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+ol li .s{font-size:13px;color:var(--mut);font-weight:500;width:100%}
+ol li .d{font-size:13px;font-weight:700;white-space:nowrap}.d.new{color:var(--ok)}
+ol li.done{opacity:.45}ol li.cur{background:light-dark(#fff3c4,#3b3110)}
+ol li.stop{background:light-dark(#fff8e6,#2a2208)}
+ol li.lap{background:light-dark(#f6f8fc,#0b1a36)}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<main class="wrap">
+<h2>Today's plan</h2>
+<div class="card"><ol id="steps"></ol></div>
+<p class="note" style="margin-top:18px">Times are estimates from lift lengths, your pace and the queue setting. Lift and run status comes from the resort's own website every 15 minutes; always obey closures and signs on the mountain. Map data © OpenStreetMap contributors, pistes © OpenSnowMap.</p>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:2000;background:var(--bg);overflow-y:auto;transform:translateX(100%);transition:transform .25s ease;visibility:hidden;overscroll-behavior:contain;touch-action:pan-y}
+.sheet.open{transform:none;visibility:visible}
+.shbar{position:sticky;top:0;z-index:2;background:var(--band);color:#fff;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 14px 10px}
+.shbar h2{flex:1;font-size:19px;color:#fff}
+.shbar button{min-height:44px;border:0;border-radius:12px;background:#ffffff22;color:#fff;font:700 15px Montserrat,sans-serif;padding:0 14px;cursor:pointer}
+.shbody{padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
+.sec{background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px}
+.sec h3{font-size:16px;margin:0 0 10px}
+details.sec summary{cursor:pointer;font-weight:800;font-size:16px;min-height:40px;display:flex;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.f label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:5px}
+.f select,.f input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;min-height:42px;border:0;border-radius:8px;background:none;font-weight:600;font-size:14px;cursor:pointer;padding:0 4px}
+.seg button[aria-pressed=true]{background:var(--band);color:#fff}
+.tg{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);cursor:pointer}
+.tg input{appearance:none;width:42px;height:24px;border-radius:12px;background:light-dark(#c9d3e3,#2a3f66);position:relative;flex:none;margin:0;cursor:pointer}
+.tg input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.tg input:checked{background:var(--ok)}.tg input:checked::after{left:21px}
+.tg .n{flex:1;font-size:14px}.tg em{font-style:normal;font-size:12px;font-weight:700;color:var(--red)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.cols h3{font-size:14px;margin:12px 0 4px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+<div class="shbar"><button id="bBack" aria-label="Back to the map">‹ Back</button><h2 id="shT">Settings</h2></div>
+<div class="shbody wrap">
+<section class="sec"><h3>Resort</h3><div class="seg" id="sRes" role="group" aria-label="Resort"><button data-v="jasna">Jasná</button><button data-v="stuhleck">Stuhleck</button></div></section>
+<section class="sec"><h3>Your day</h3>
+<div class="grid">
+<div class="f"><label>I park at</label><div class="seg" id="sStart"></div></div>
+<div class="f" id="fArea"><label>I ski on</label><div class="seg" id="sArea"><button data-v="S">South</button><button data-v="N">North</button><button data-v="X">Both</button></div></div>
+<div class="f"><label for="t0">First lift</label><input type="time" id="t0" value="09:30"></div>
+<div class="f"><label for="t1">Back at the car by</label><input type="time" id="t1" value="15:45"></div>
+<div class="f"><label for="pace">My pace</label><select id="pace"><option value="15">Relaxed</option><option value="22" selected>Steady</option><option value="30">Fast</option></select></div>
+<div class="f"><label for="q">Lift queues</label><select id="q"><option value="1">Short (1 min)</option><option value="3" selected>Normal (3 min)</option><option value="6">Busy (6 min)</option></select></div>
+<div class="f"><label>Priority</label><div class="seg" id="sLw"><button data-v="0.3">Most km</button><button data-v="0.8">Balanced</button><button data-v="2">Fewer lifts</button></div><p class="note" style="margin:6px 0 0">Most km: as many different slopes as possible, then the most km; lift time doesn't matter. Fewer lifts: the least time on lifts, long continuous descents, happy to repeat a good one. Balanced: in between.</p></div>
+</div>
+<p class="note">Changing a setting re-plans from your current spot.</p>
+</section>
+<section class="sec"><h3>Food and drink stops</h3>
+<div id="stopsUI"></div>
+<p class="note" id="stopNote"></p>
+</section>
+<section class="sec"><h3>Day and testing</h3>
+<div class="row"><button class="btn g" id="bNew">Start the day over from the car park</button><button class="btn g" id="bSim" aria-pressed="false">Test mode: tap map to move</button></div>
+<p class="note">Test mode lets you try the app at home: turn it on, then tap anywhere on the map to pretend you are there.</p>
+</section>
+<details class="sec" id="dPoi"><summary>Huts and bars</summary><ol id="poiList"></ol><p class="note">Only casual places you can walk into in ski boots. Ratings are mine, from the resort's descriptions and visitor reviews, weighted for atmosphere and views; drink stops get a bonus for outdoor seating.</p></details>
+<details class="sec" id="dStat"><summary>Lift and run status</summary>
+<p class="note" id="statNote"></p>
+<button class="btn g" id="reset">Reset to official status</button>
+<div class="cols" id="cols"></div>
+</details>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* ENGINE START */
+// Resort data. Nodes: [name, elevation m, side]. Lifts: [id, name, from, to, length m, kind g/f/c/s, ride min, {sid: status code if shared, down: can ride down, hide}].
+// Runs: [id, name, length m, difficulty e/m/d, side, {sid}]. Descents: [from, to, 'run run*fraction ...'].
+const RESORT_DATA={
+jasna:{nodes:{CHO:['Chopok',2004,'X'],PRI:['Priehyba',1349,'N'],ROV:['Rovná hoľa',1491,'N'],KON:['Konský grúň',1843,'N'],LUK:['Luková',1670,'N'],KOL:['Koliesko',1220,'N'],BIE:['Biela Púť',1117,'N'],GRA:['Grand / Happy End',1111,'N'],BRH:['Brhliská',1422,'N'],OTU:['Otupné',1159,'N'],ZAH:['Záhradky',1028,'N'],LUC:['Lúčky',943,'N'],VYH:['Vyhliadka',1287,'N'],C1T:['C1 top',1531,'N'],C2T:['Zrkadlo',1302,'N'],KOS:['Kosodrevina',1488,'S'],PDE:['Predné Dereše',1646,'S'],SRD:['Srdiečko',1213,'S'],KRU:['Krupová',1084,'S'],LCK:['Lúčka',1391,'S'],ZDE:['Zadné Dereše',1470,'S'],DER:['Dereše',1970,'S']},
+ lifts:[
+['A1','Priehyba – Chopok','PRI','CHO',2130,'g',6],
+['A2','Kosodrevina – Chopok','KOS','CHO',1433,'g',4],
+['A3','Grand – Brhliská','GRA','BRH',1960,'g',5.5],
+['A4','Koliesko – Priehyba','KOL','PRI',360,'f',2],
+['A5','Krupová – Kosodrevina','KRU','KOS',1212,'g',3.7],
+['A6','Biela Púť – Priehyba','BIE','PRI',933,'g',2.6],
+['B1','Záhradky – Rovná hoľa','ZAH','ROV',1720,'c',6],
+['B2','Záhradky – Priehyba','ZAH','PRI',1285,'c',5],
+['B3','Biela Púť – Koliesko','BIE','KOL',816,'c',3],
+['B4','Koliesko – Luková','KOL','LUK',1251,'c',4.5],
+['B5','Otupné – Luková','OTU','LUK',1725,'c',8],
+['B6','Srdiečko – Kosodrevina','SRD','KOS',1031,'c',4],
+['B7','Rovná hoľa – Konský grúň','ROV','KON',1066,'c',8],
+['B8','Lúčky – Vyhliadka','LUC','VYH',1879,'c',6],
+['C1','Koliesko – Luková (T-bar)','KOL','C1T',684,'s',4],
+['C2','Otupné – Zrkadlo','OTU','C2T',613,'s',3.5],
+['C4','Krupová – Srdiečko','KRU','SRD',490,'s',3],
+['C5','Kosodrevina – Lúčka','LCK','KOS',450,'s',3],
+['C6','Zadné Dereše','ZDE','DER',1550,'s',8.5]
+],
+ runs:[
+['1','Petra Vlhová',2070,'m','N'],['1a','Vrcholová Chopok – Luková',1300,'m','N'],['1b','Vrcholová Chopok – Západ',500,'m','N'],['2','Ploštínska',1150,'m','N'],['2a','Májová Rovná hoľa – Priehyba',1115,'e','N'],['2b','Májová Priehyba – Koliesko',900,'e','N'],['5','Turistická Rovná hoľa – Záhradky',3800,'e','N'],['5a','Turistická Luková – Rovná hoľa',1300,'e','N'],['5b','Turistická Konský grúň – Luková',940,'e','N'],['6','Slalomák',1380,'d','N'],['7','Majstrovská',900,'d','N'],['7a','Otupné',890,'e','N'],['7b','Lutonského',1200,'e','N'],['8','Von Roll',960,'m','N'],['10','Chaletová',2700,'e','N'],['10a','Vrbická',850,'e','N'],['10b','Padák',570,'m','N'],['11','FIS Rovná hoľa – Záhradky',2400,'m','N'],['11a','FIS Konský grúň – Rovná hoľa',1540,'d','N'],['11b','Habarka',350,'e','N'],['12','Jelení grúň',1960,'m','N'],['12a','Zalomená',850,'e','N'],['13','Biela Púť',990,'e','N'],['13a','Happy End',200,'e','N'],['14','Lúčky',1000,'e','N'],['15','Rodinná',2000,'e','N'],
+['31','Slnečná',450,'m','S'],['31a','Tréningová',720,'m','S'],['31b','Obzor',900,'d','S'],['32','Vyhliadková',1840,'d','S'],['33','Zjazdárska Predné Dereše – Krupová',2670,'m','S'],['33a','Zjazdárska Chopok – Predné Dereše',1820,'d','S'],['34','Panoráma Srdiečko – Krupová',1400,'e','S'],['34a','Panoráma Kosodrevina – Srdiečko',1200,'e','S'],['34b','Panoráma Predné Dereše – Kosodrevina',1200,'e','S'],['34c','Panoráma Chopok – Predné Dereše',3300,'e','S'],['35','Derešská',1100,'m','S'],['35a','Zadné Dereše',950,'m','S'],['36','Krupová',520,'m','S'],['36a','Hotelová',900,'e','S']
+],
+ desc:[
+['CHO','LUK','1a'],['CHO','KON','1b'],['KON','LUK','5b'],['KON','ROV','11a'],
+['LUK','KOL','1'],['LUK','ROV','5a'],['LUK','KOL','7'],['LUK','OTU','15'],['LUK','OTU','8 15*0.4'],['C1T','KOL','1*0.5'],
+['ROV','ZAH','5'],['ROV','ZAH','11'],['ROV','PRI','2a'],['ROV','VYH','5*0.55'],['VYH','ZAH','11b 5*0.4'],['ZAH','LUC','14'],
+['PRI','KOL','2b'],['PRI','ZAH','2'],['PRI','ZAH','6'],['PRI','ZAH','12'],
+['KOL','BIE','13'],['KOL','BIE','7b'],['C2T','OTU','7a'],['BIE','GRA','13a'],['BIE','ZAH','12a'],
+['BRH','GRA','10'],['BRH','GRA','10b 10*0.7'],['BRH','GRA','10*0.5 10a'],
+['CHO','PDE','34c'],['CHO','PDE','33a'],['CHO','KOS','32'],['CHO','KOS','34c*0.3 35 34b*0.2'],
+['DER','KOS','35 34b*0.2'],['DER','ZDE','35a'],['ZDE','KRU','33*0.6'],
+['PDE','KOS','34b'],['PDE','KRU','33'],['KOS','SRD','34a'],['KOS','SRD','31 34a*0.4'],['KOS','LCK','31'],['LCK','SRD','31b'],['KOS','KRU','34a*0.6 31a'],
+['SRD','KRU','34'],['SRD','KRU','36'],['SRD','KRU','36a']
+],
+ walks:[['BIE','GRA',3],['GRA','BIE',3],['OTU','GRA',4],['GRA','OTU',4]]},
+stuhleck:{
+ nodes:{A_BOT:['Stuhleckbahn valley station',779,'N'],A_MID:['Stuhleckbahn middle station',905,'N'],A_TOP:['Stuhleckbahn top / Friedrichhütte',1313,'N'],D_TOP:['Weißenelf top (w11)',1639,'N'],SCH:['Schwaigerhütte',1460,'N'],C_BOT:['Steinbachalm',1358,'N'],C_TOP:['Stuhleck summit',1774,'N'],B_BOT:['Promibahn valley station',871,'N'],B_TOP:['Promibahn top',1380,'N'],F_BOT:['Schieferwiese bottom',900,'N'],F_TOP:['Schieferwiese top',1064,'N'],E_BOT:['Sonnenlift bottom',905,'N'],E_TOP:['Sonnenlift top',1066,'N'],G_BOT:['Familienlift bottom',830,'N'],G_TOP:['Familienlift top',904,'N']},
+ lifts:[
+  ['A','Stuhleckbahn','A_BOT','A_TOP',2733,'c',10,{down:1}],
+  ['A·M','Stuhleckbahn from the middle station','A_MID','A_TOP',2000,'c',7.5,{sid:'A',down:1,hide:1}],
+  ['A·V','Stuhleckbahn valley – middle station','A_BOT','A_MID',730,'c',2.5,{sid:'A',down:1,hide:1}],
+  ['B','Promibahn','B_BOT','B_TOP',1721,'c',6.5],
+  ['C','Steinbachalmbahn','C_BOT','C_TOP',1393,'c',5],
+  ['D','Weißenelfbahn','A_TOP','D_TOP',1811,'c',6],
+  ['E','Sonnenlift','E_BOT','E_TOP',603,'s',3.5],
+  ['F','Schieferwiese I+II','F_BOT','F_TOP',639,'s',3.5],
+  ['G','Familienlift','G_BOT','G_TOP',397,'s',2.5]],
+ runs:[['1','Stuhleck-Abfahrt (w11 – Schwaigerhütte)',800,'e','N'],['1·L','Stuhleck-Abfahrt (Schwaigerhütte – Friedrichhütte)',1350,'e','N',{sid:'1',hide:1}],['1·B','Stuhleck-Abfahrt (link from Promibahn)',700,'e','N',{sid:'1',hide:1}],
+  ['1a','Familienabfahrt',2050,'e','N'],['1b','Stuhleck-Abfahrt-Standard',800,'e','N'],['1bR','Stuhleck-Abfahrt-Standard (red section)',1350,'m','N'],['1c','Skiweg-Rodelbahn',5000,'e','N'],
+  ['2','Schieferwiese',800,'e','N'],['3','FIS-Abfahrt-Kaltenbach',2350,'m','N'],['3a','Promi-Abfahrt',1550,'e','N'],['3b','Promi-Skiweg',950,'e','N'],['4','Sonnenlift',750,'m','N'],
+  ['5','Familienlift-Abfahrt',450,'e','N'],['7','Skiweg Familienlift – Schieferwiese',500,'e','N'],['8','Verbindung Schieferwiese – Sonnenlift',300,'e','N'],['8·P','Verbindung Sonnenlift – Promibahn',500,'e','N',{sid:'8',hide:1}],
+  ['9','Verbindung Promibahn – Familienlift',1300,'e','N'],['10','Ganzeben-Abfahrt',1100,'e','N'],['10a','Ganzeben-Abfahrt (to Steinbachalm)',1200,'e','N'],['11','Alm-Abfahrt',1600,'m','N'],['12','Weißenelf-Abfahrt',800,'e','N']],
+ desc:[['D_TOP','SCH','1'],['SCH','A_TOP','1·L'],['SCH','A_TOP','1·L*0.2 12 1·B*0.3'],['B_TOP','A_TOP','1·B'],
+  ['D_TOP','C_BOT','10a'],['C_TOP','D_TOP','10'],['C_TOP','C_BOT','11'],
+  ['A_TOP','B_BOT','3'],['B_TOP','B_BOT','3a'],['B_TOP','B_BOT','3b 3a*0.4'],
+  ['A_TOP','A_MID','1b 1bR'],['A_TOP','A_MID','1b 1a'],['A_TOP','A_BOT','1c'],
+  ['F_TOP','F_BOT','2'],['E_TOP','E_BOT','4'],['F_TOP','B_BOT','8 8·P'],['E_TOP','B_BOT','8·P'],['F_TOP','A_MID','8 8·P*0.4 9'],['E_TOP','A_MID','8·P*0.4 9'],
+  ['G_TOP','G_BOT','5'],['G_TOP','F_BOT','7']],
+ walks:[['A_MID','F_BOT',3],['F_BOT','A_MID',3],['A_MID','E_BOT',4],['E_BOT','A_MID',4],['A_MID','G_BOT',4],['G_BOT','A_MID',5],['F_BOT','E_BOT',5],['E_BOT','F_BOT',5]]
+}
+};
+let NODES,LIFTS,RUNS,RUN,DESC,WALKS,RESORT='jasna';
+function useResort(id){const R=RESORT_DATA[id]||RESORT_DATA.jasna;RESORT=RESORT_DATA[id]?id:'jasna';NODES=R.nodes;
+  LIFTS=R.lifts.map(a=>Object.assign({id:a[0],name:a[1],from:a[2],to:a[3],len:a[4],k:a[5],ride:a[6]},a[7]||{}));
+  RUNS=R.runs.map(a=>Object.assign({id:a[0],name:a[1],len:a[2],d:a[3],side:a[4]},a[5]||{}));
+  RUN=Object.fromEntries(RUNS.map(r=>[r.id,r]));
+  DESC=R.desc.map(([from,to,s])=>{const parts=s.split(' ').map(x=>{const [id,f]=x.split('*');return {id,f:f?+f:1,len:RUN[id].len}});return {from,to,parts,len:parts.reduce((a,p)=>a+p.f*p.len,0)}});
+  WALKS=R.walks;return RESORT}
+useResort('jasna');
+const sideOf=(a,b)=>NODES[a][2]==='X'?NODES[b][2]:NODES[a][2];
+const tm=s=>{const [h,m]=String(s).split(':').map(Number);return h*60+(m||0)};
+const hm=t=>{t=Math.round(t);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+
+// Priority profiles (the app's "Priority" setting sends lw 0.3 / 0.8 / 2):
+//  most: the most distinct km first, then the most km in total; time on lifts doesn't matter
+//  few:  the least time on lifts and long, continuous descents; repeating a good long run is fine
+//  bal:  in between
+// decay: how much each further repeat of the same run is worth (1 = no decay)
+const PROFILES={most:{rep:0.5,lw:0,long:0,decay:0.6},bal:{rep:0.6,lw:1,long:0.5,decay:0.9},few:{rep:0.85,lw:3,long:1.2,decay:1}};
+const profileOf=cfg=>PROFILES[cfg.pri]||(cfg.lw<=0.5?PROFILES.most:cfg.lw>=1.5?PROFILES.few:PROFILES.bal);
+function plan(cfg,st){
+  const PR=profileOf(cfg);
+  const sides=cfg.area==='S'?['S']:cfg.area==='N'?['N']:['N','S'];
+  const base=cfg.home||cfg.start, startSide=NODES[cfg.start][2];
+  const transit=sides.includes(startSide)?[]:(startSide==='S'?['A5','A2']:['A6','A1']);
+  const open=tm(st.open), close=tm(st.close), end=cfg.end;
+  const lifts=LIFTS.filter(l=>st.lifts[l.id]&&(sides.includes(sideOf(l.from,l.to))||transit.includes(l.id)));
+  const descs=DESC.filter(d=>sides.includes(sideOf(d.from,d.to))&&d.parts.every(p=>st.runs[p.id]));
+  const E={};const add=(n,a)=>(E[n]=E[n]||[]).push(a);
+  const mps=cfg.speed*1000/60;
+  for(const l of lifts){const m=cfg.queue+l.ride;add(l.from,{k:'up',l,to:l.to,min:m,lift:m});if(l.k==='g'||l.k==='f'||l.down)add(l.to,{k:'down',l,to:l.from,min:m,lift:m})}
+  for(const d of descs)add(d.from,{k:'ski',d,to:d.to,min:1+d.len/mps});
+  for(const w of WALKS)add(w[0],{k:'walk',to:w[1],min:w[2]});
+  const can=(a,t)=>a.k==='up'||a.k==='down'?(t>=open&&t+cfg.queue<=close):true;
+  const memo=new Map();
+  function route(n0,t0){
+    const arr={[n0]:t0},prev={},done=new Set();
+    for(;;){let n=null,bt=Infinity;for(const k in arr)if(!done.has(k)&&arr[k]<bt){bt=arr[k];n=k}
+      if(n===null)return {t:Infinity,path:[]};
+      if(n===base){const path=[];let c=n;while(c!==n0){path.unshift(prev[c]);c=prev[c].from}return {t:bt,path}}
+      done.add(n);
+      for(const a of E[n]||[]){if(!can(a,bt))continue;const nt=bt+a.min;if(arr[a.to]===undefined||nt<arr[a.to]){arr[a.to]=nt;prev[a.to]={a,from:n,t:bt}}}}
+  }
+  // rounded up to the next half minute, so a cached answer is never more optimistic than the real one
+  const back=(n,t)=>{const h=Math.ceil(t*2),k=n+'|'+h;if(!memo.has(k))memo.set(k,route(n,h/2).t);return memo.get(k)};
+  function search(n0,t0,cov0,cnt0){
+    let best=null;
+    const rec=(n,t,seq,val,rep,lm,cov,cnt)=>{
+      if(seq.length>=cfg.depth)return;
+      const last=seq[seq.length-1];
+      for(const a of E[n]||[]){
+        if(!can(a,t))continue;
+        if(last&&last.a.l&&a.l===last.a.l)continue;
+        if(last&&last.a.k==='walk'&&a.k==='walk')continue;
+        const nt=t+a.min;if(nt>end)continue;
+        let v=val,r=rep,c=cov,k=cnt;
+        if(a.k==='ski'){c=Object.assign({},cov);k=Object.assign({},cnt);
+          // long continuous descents are worth more under "few lifts" (up to +long for a 2 km+ descent)
+          const lb=1+PR.long*Math.min(1,a.d.len/2000);
+          // each further repeat of the same run is worth less, so variety wins over lapping one favourite
+          for(const p of a.d.parts){const o=c[p.id]||0,f=Math.max(o,p.f);v+=(f-o)*p.len*lb;r+=(p.f-(f-o))*p.len*lb*Math.pow(PR.decay,k[p.id]||0);c[p.id]=f;k[p.id]=(k[p.id]||0)+p.f}}
+        const s2=seq.concat([{a,t}]),lm2=lm+(a.lift||0);
+        if(a.k==='ski'&&back(a.to,nt)<=end){const value=v+PR.rep*r;const sc=value/((nt-t0)+PR.lw*lm2);if(value>0&&(!best||sc>best.sc))best={sc,seq:s2,cov:c,cnt:k,t:nt,n:a.to}}
+        rec(a.to,nt,s2,v,r,lm2,c,k);
+      }
+    };
+    rec(n0,t0,[],0,0,0,cov0,cnt0);return best;
+  }
+  let n=cfg.from||base,t=Math.max(cfg.t0,open),cov=Object.assign({},cfg.cov0||{});const seq=[];let cnt={};for(const id in cov)cnt[id]=cov[id];
+  for(let i=0;i<(cfg.routeOnly?0:300);i++){const b=search(n,t,cov,cnt);if(!b)break;seq.push(...b.seq);cov=b.cov;cnt=b.cnt;n=b.n;t=b.t}
+  const r=route(n,t);if(r.t<Infinity)for(const p of r.path)seq.push({a:p.a,t:p.t});
+  // replay for stats
+  const c2=Object.assign({},cfg.cov0||{});let uniq=0,tot=0,liftMin=0,skiMin=0;
+  const steps=seq.map(s=>{const a=s.a;let nw=0,all=0;
+    if(a.k==='ski'){for(const p of a.d.parts){const o=c2[p.id]||0,f=Math.max(o,p.f);nw+=(f-o)*p.len;all+=p.f*p.len;c2[p.id]=f}uniq+=nw;tot+=all;skiMin+=a.min}
+    if(a.lift)liftMin+=a.min;
+    return {t:s.t,end:s.t+a.min,a,nw,all,from:a.k==='down'?a.l.to:(a.k==='up'?a.l.from:(a.d?a.d.from:null))}});
+  const reach=new Set([cfg.from||base]),qq=[cfg.from||base];while(qq.length){const x=qq.shift();for(const a of E[x]||[])if(!reach.has(a.to)){reach.add(a.to);qq.push(a.to)}}
+  const avail=new Set();for(const d of descs)if(reach.has(d.from))for(const p of d.parts)avail.add(p.id);
+  const availM=[...avail].reduce((s,id)=>s+RUN[id].len,0);
+  const covered=Object.keys(c2).filter(id=>c2[id]>=0.99);
+  return {E,steps,uniq,tot,liftMin,skiMin,start:Math.max(cfg.t0,open),finish:seq.length?steps[steps.length-1].end:null,home:r.t<Infinity,availM,avail:[...avail],cov:c2,base,ends:n};
+}
+
+const $=id=>document.getElementById(id);
+// Inside the iPhone app (Capacitor): native background GPS and speech, data fetched from the website
+const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+const PLUG={};const plug=n=>NATIVE?(PLUG[n]=PLUG[n]||(CAP.registerPlugin?CAP.registerPlugin(n):CAP.Plugins&&CAP.Plugins[n])||null):null;
+// the app normally loads the live website; if that fails it falls back to its bundled copy, which fetches data from the website
+const DATA=NATIVE&&!/github\.io$/.test(location.host)?'https://garaypeter.github.io/ski-assist/':'';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const km=m=>(m/1000).toFixed(1).replace(/\.0$/,'');
+// what the signs say: sections like 1·B or 8·P carry their parent's number, 1bR is the red part of 1b
+const pub=id=>{const r=RUN[id];return r&&r.sid?r.sid:String(id).replace(/^(\d+[a-d]?)R$/,'$1')};
+const lpub=id=>{const l=LIFTS.find(x=>x.id===id);return l&&l.sid?l.sid:id};
+const badge=id=>RUN[id]?`<span class="b ${RUN[id].d}">${esc(pub(id))}</span>`:'';
+const badges=parts=>parts.filter((p,i)=>i===0||pub(p.id)!==pub(parts[i-1].id)).map(p=>badge(p.id)).join('');
+const lb=id=>`<span class="b l">${esc(lpub(id))}</span>`;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const TQ=new URLSearchParams(location.search).get('t'),T_LOAD=Date.now();
+const nowMin=()=>{if(TQ&&/^\d\d?:\d\d$/.test(TQ))return tm(TQ)+(Date.now()-T_LOAD)/60000;const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
+
+/* ---------- settings, day state, status ---------- */
+const RCFG={
+  jasna:{name:'Jasná',source:'jasna.sk',status:'status.json',geo:'geo.json',center:[48.935,19.59],parks:[['KRU','Krupová (S)'],['BIE','Biela Púť (N)']],area:'S',areas:true,
+    note:'Each stop goes to the best-rated place that fits the route (rating first, travel time second). Kaiserschmarrn isn\'t on any Jasná menu I could check; the Slovak cousin is trhanec or palacinky (pancakes), worth asking for at Kamenná chata or Von Roll.'},
+  stuhleck:{name:'Stuhleck',source:'stuhleck.at',status:'status-stuhleck.json',geo:'geo-stuhleck.json',center:[47.588,15.768],parks:[['B_BOT','P4 Promibahn'],['A_BOT','P1 Stuhleckbahn'],['E_BOT','P2 Sonnenlift']],area:'X',areas:false,
+    note:'Lunch goes to the traditional served huts, the kind with Kaiserschmarrn and Frittatensuppe on the menu (marked 🥞 in Huts and bars); burger and snack places come last. None of the huts publishes its menu, so ask. Drinks go to the best-rated terrace that fits the route.'}};
+const RES=RCFG[store.get('jp.resort','jasna')]?store.get('jp.resort','jasna'):'jasna',RC=RCFG[RES];useResort(RES);
+const SKEY=RES==='jasna'?'jp.set':'jp.set.'+RES;
+let S=Object.assign({start:RC.parks[0][0],area:RC.area,lw:'0.8',t0:'09:30',t1:'15:45',pace:'22',q:'3',over:{lifts:{},runs:{}}},store.get(SKEY,{}));
+if(!NODES[S.start])S.start=RC.parks[0][0];if(!RC.areas)S.area='X';
+const DK='jp.day.'+(RES==='jasna'?'':RES+'.')+today();
+let D=Object.assign({base:null,ci:0,buckets:{}},store.get(DK,{}));
+const saveS=()=>store.set(SKEY,S),saveD=()=>store.set(DK,D);
+let OFF={updated:'',open:'08:30',close:'15:30',lifts:{},runs:{}},statAt=0;
+const offv=(o,x)=>x.id in o?!!o[x.id]:!!o[x.sid||x.id];
+const eff=()=>{const l={},r={};for(const x of LIFTS){const k=x.sid||x.id;l[x.id]=k in S.over.lifts?S.over.lifts[k]:offv(OFF.lifts,x)}for(const x of RUNS){const k=x.sid||x.id;r[x.id]=k in S.over.runs?S.over.runs[k]:offv(OFF.runs,x)}return {lifts:l,runs:r,open:OFF.open,close:OFF.close}};
+async function loadStatus(){
+  try{const r=await fetch(DATA+RC.status+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
+    if(d&&d.lifts&&d.runs){OFF={updated:String(d.updated||''),open:/^\d\d:\d\d$/.test(d.open)?d.open:'08:30',close:/^\d\d:\d\d$/.test(d.close)?d.close:'15:30',lifts:d.lifts,runs:d.runs};statAt=Date.now();store.set('jp.status.'+RES,OFF)}}
+  catch(e){const c=store.get('jp.status.'+RES,null);if(c)OFF=c}
+  const ch=$('cStat');ch.className='dot '+(statAt?'ok':'bad');ch.lastElementChild.textContent=OFF.updated?OFF.updated.replace(/^\d+\.\d+\.\d{4}\s*/,''):'No status';ch.title='Lift status updated '+(OFF.updated||'–');
+  $('statNote').textContent=OFF.updated?`Official status from ${RC.source}, updated ${OFF.updated}. Switches you change are marked and stay on this phone.`:'Could not load the official status.';
+}
+
+/* ---------- geometry ---------- */
+const LAT0=48.94,LON0=19.6,KX=Math.cos(LAT0*Math.PI/180)*111320,KY=110540;
+const xy=([la,lo])=>[(lo-LON0)*KX,(la-LAT0)*KY];
+const ll=([x,y])=>[y/KY+LAT0,x/KX+LON0];
+let GEO=null;const NC={};// node coords xy
+function prepLine(pts){const P=pts.map(xy),cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));return {P,cum,len:cum[cum.length-1]}}
+function nearLine(p,L){let bd=Infinity,ba=0;const P=L.P;for(let i=1;i<P.length;i++){const [ax,ay]=P[i-1],[bx,by]=P[i];const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy||1;let t=((p[0]-ax)*dx+(p[1]-ay)*dy)/l2;t=Math.max(0,Math.min(1,t));const d=Math.hypot(p[0]-ax-t*dx,p[1]-ay-t*dy);if(d<bd){bd=d;ba=L.cum[i-1]+t*Math.sqrt(l2)}}return {d:bd,frac:L.len?ba/L.len:0}}
+const FL={},FR={};// lift lines, run lines (arrays)
+async function loadGeo(){
+  try{const r=await fetch(DATA+RC.geo,{cache:'no-cache'});if(!r.ok)throw 0;GEO=await r.json()}catch(e){GEO=null}
+  if(!GEO&&NATIVE){try{const r=await fetch(RC.geo);if(r.ok)GEO=await r.json()}catch(e){}}
+  if(!GEO)return;
+  for(const id in GEO.lifts||{})if(GEO.lifts[id].length>1)FL[id]=prepLine(GEO.lifts[id]);
+  for(const id in GEO.runs||{})FR[id]=(GEO.runs[id]||[]).filter(l=>l.length>1).map(prepLine);
+  const acc={};const put=(n,p)=>{(acc[n]=acc[n]||[]).push(p)};
+  for(const l of LIFTS)if(FL[l.id]){const P=FL[l.id].P;put(l.from,P[0]);put(l.to,P[P.length-1])}
+  for(const n in acc){const a=acc[n];NC[n]=[a.reduce((s,p)=>s+p[0],0)/a.length,a.reduce((s,p)=>s+p[1],0)/a.length]}
+  const ends=id=>{const e=[];for(const L of FR[id]||[])e.push(L.P[0],L.P[L.P.length-1]);return e};
+  const far=(from,pts)=>pts.reduce((b,p)=>!b||Math.hypot(p[0]-from[0],p[1]-from[1])>Math.hypot(b[0]-from[0],b[1]-from[1])?p:b,null);
+  for(let pass=0;pass<4;pass++)for(const d of DESC){const full=d.parts.filter(p=>p.f===1);if(full.length!==1)continue;const e=ends(full[0].id);if(!e.length)continue;
+    if(NC[d.from]&&!NC[d.to])NC[d.to]=far(NC[d.from],e);else if(NC[d.to]&&!NC[d.from])NC[d.from]=far(NC[d.to],e)}
+}
+
+/* ---------- huts and bars ---------- */
+// Only casual, ski-boot places: self-service, huts, snack bars and slope-side bars. out = outdoor terrace or seating on the snow.
+// q = our rating 1-10 for the experience (view, atmosphere, food), from resort descriptions and visitor reviews
+const POIS_J=[
+ {id:'kam',name:'Kamenná chata',node:'CHO',walk:4,drink:9.5,lunch:9,note:'Stone hut just below the summit, 3rd-highest hut in Slovakia. Famous Chopok cake. Short walk from the top station in ski boots.'},
+ {id:'rot',out:1,name:'Rotunda',node:'CHO',walk:0,drink:8.5,lunch:8.5,note:'Self-service panoramic restaurant on the summit with a terrace and a 360° view of the Tatras.'},
+ {id:'von',name:'Von Roll',node:'LUK',walk:0,drink:8,lunch:9,note:'Slope-side restaurant in the old cable-car station at Luková, fireplace, ski boots welcome; best-rated food on the north side, indoor.'},
+ {id:'kos',out:1,name:'Kosodrevina',node:'KOS',walk:1,drink:8.5,lunch:7,note:'Biggest, sunniest terrace in the Low Tatras; self-service; small cable-car museum.'},
+ {id:'fun',name:'Funibar',node:'PRI',walk:0,drink:8,lunch:0,note:'Glass-domed bar at the Funitel with a view of Chopok.'},
+ {id:'mum',out:1,name:'AUDI MUMM Bar',node:'PRI',walk:0,drink:7.5,lunch:0,note:'Après-ski bar on the snow at Priehyba, music and buzz.'},
+ {id:'ber',out:1,name:'Bernardino',node:'BRH',walk:0,drink:7.5,lunch:8,note:'Mountain hut at the top of the Grand Jet: open fireplace, hearty freshly cooked food, terrace.'},
+ {id:'hab',out:1,name:'Habarka',node:'VYH',walk:0,drink:7.5,lunch:8,note:'Ski-in terrace at Vyhliadka, modern Slovak cooking with a folk touch.'},
+ {id:'hap',out:1,name:'Happy End',node:'GRA',walk:1,drink:7.5,lunch:7,note:'Big terrace and wooden dining room at the bottom of the north side; après spot.'},
+ {id:'rov',out:1,name:'Rovná hoľa snack bar',node:'ROV',walk:0,drink:6.5,lunch:5.5,note:'Terrace with views at the top of the B1 chairlift; Slovak basics.'},
+ {id:'jmf',out:1,name:'Jasná Mountain Food',node:'PRI',walk:0,drink:0,lunch:5.5,note:'Quick street food on the piste: burgers, hot dogs, soups.'},
+ {id:'kru',out:1,name:'Krupová après-ski bar',node:'KRU',walk:0,drink:6.5,lunch:0,note:'Sunny bar at the bottom of the A5 gondola, by the car park.'},
+ {id:'fis',out:1,name:'FIS bar Záhradky',node:'ZAH',walk:0,drink:6,lunch:0,note:'Quick drinks and panini between runs at Záhradky.'}
+];
+const POIS_S=[
+ // Lunch ratings here are about one thing: a proper Austrian hut menu (Kaiserschmarrn, Frittatensuppe). Menus aren't published, so ks = "traditional hut kitchen", not a confirmed dish.
+ {id:'agh',out:1,ks:1,name:'Alois-Günther-Haus',node:'C_TOP',walk:3,drink:8.5,lunch:9.5,note:'Alpine-club hut on the summit (1,782 m), known for its traditional hut cooking; widest panorama on the mountain. Winter: open Wednesday to Sunday.'},
+ {id:'stb',out:1,ks:1,name:'Steinbachalm Sennerhütte',node:'C_BOT',walk:3,drink:8.5,lunch:9,note:'Rustic alm hut by the Steinbachalmbahn valley station, at the bottom of the Alm- and Ganzeben-Abfahrt.'},
+ {id:'sch',out:1,ks:1,name:'Schwaigerhütte',node:'SCH',walk:1,drink:8.5,lunch:8.5,note:'Old family-run hut right on the Stuhleck-Abfahrt, traditional Austrian dishes and homemade cakes; terrace.'},
+ {id:'fri',out:1,ks:1,name:'Friedrichhütte',node:'A_TOP',walk:1,drink:8,lunch:8,note:'Self-service mountain inn with home cooking at the Stuhleckbahn and Weißenelfbahn station.'},
+ {id:'eic',ks:1,name:'Gasthaus Eichtbauer',node:'E_BOT',walk:4,drink:6.5,lunch:7,note:'Traditional inn on the piste near the Sonnenlift; indoor.'},
+ {id:'w11',out:1,name:'w11 PanoramaRestaurant',node:'D_TOP',walk:1,drink:8,lunch:6.5,note:'Large panorama restaurant at the Weißenelfbahn top station (1,643 m); good for a drink with a view.'},
+ {id:'igl',out:1,name:'Iglu après-ski bar',node:'E_BOT',walk:4,drink:8,lunch:0,note:'Après bar at Gasthaus Eichtbauer, by the piste near the Sonnenlift.'},
+ {id:'son',out:1,name:'Sonnenalm',node:'E_BOT',walk:1,drink:7,lunch:6.5,note:'Restaurant at the bottom of the Sonnenlift.'},
+ {id:'hor',name:'Horvath Schnitzelhaus',node:'F_BOT',walk:2,drink:6.5,lunch:6.5,note:'Big schnitzel house at the bottom of the Schieferwiese; indoor.'},
+ {id:'tom',out:1,name:'Toms Hütte',node:'A_BOT',walk:3,drink:7,lunch:5.5,note:'Après hut near the Stuhleckbahn valley station and car park P1.'},
+ {id:'kal',out:1,name:'Kaltenbachimbiss',node:'B_BOT',walk:1,drink:6,lunch:5,note:'Snack bar at the Promibahn valley station, by car park P4.'}
+];
+const POIS=RES==='stuhleck'?POIS_S:POIS_J;
+const POI=Object.fromEntries(POIS.map(p=>[p.id,p]));
+const STOPS=[{k:'am',type:'drink',label:'Morning drink'},{k:'lunch',type:'lunch',label:'Lunch'},{k:'pm',type:'drink',label:'Afternoon drink'}];
+S.stops=Object.assign({am:{on:true,at:'10:45',min:'40'},lunch:{on:true,at:'12:30',min:'75'},pm:{on:true,at:'14:15',min:'45'}},S.stops||{});
+D.done=D.done||{};D.now=D.now||null;
+
+/* ---------- planning ---------- */
+let P=null;
+const baseCfg=()=>({start:S.start,area:S.area,speed:+S.pace,queue:+S.q,lw:+S.lw,rep:0.05,depth:5});
+function covFrac(){const c={};for(const id in D.buckets){const v=D.buckets[id].filter(Boolean).length/20;if(v>0.1)c[id]=v>=0.85?1:v}return c}
+function travel(st,from,to,t){if(from===to)return 0;const r=plan(Object.assign(baseCfg(),{from,home:to,t0:t,end:t+600,routeOnly:true}),st);return r.home&&r.finish?r.finish-t:Infinity}
+const sidesOk=n=>{const sd=NODES[n][2];return sd==='X'||S.area==='X'||S.area===sd};
+function choosePoi(type,from,t,st,used,cap){
+  let best=null;for(const p of POIS){const q=p[type];if(!q||!sidesOk(p.node))continue;const tr=travel(st,from,p.node,t)+p.walk;if(!(tr<(cap||90)))continue;
+    const sc=q+(type==='drink'&&p.out?0.75:0)-tr/15-(used.has(p.id)?1.5:0);if(!best||sc>best.sc)best={p,sc,tr}}
+  return best;
+}
+function buildDay(start){
+  const st=eff(),c0=baseCfg();
+  let cur=start?start.from:S.start,t=Math.max(start?start.t0:tm(S.t0),tm(st.open)),cov=Object.assign({},start&&start.cov0||{});
+  const out={steps:[],uniq:0,tot:0,liftMin:0,skiMin:0,base:S.start,home:true,cov:{},avail:[],finish:null};
+  const used=new Set();
+  const q=[];
+  if(D.now)q.push({forced:true,type:D.now.type,poi:POI[D.now.poi],min:D.now.type==='lunch'?75:45,label:D.now.type==='lunch'?'Lunch now':'Drink now'});
+  for(const s of STOPS){const c=S.stops[s.k];if(!c.on||D.done[s.k])continue;if(D.now&&D.now.type===s.type&&Math.abs(tm(c.at)-t)<100)continue;if(tm(c.at)+(s.type==='lunch'?90:60)<t)continue;q.push({k:s.k,type:s.type,at:tm(c.at),min:+c.min,label:s.label})}
+  q.sort((a,b)=>(a.forced?-1:b.forced?1:a.at-b.at));
+  const add=r=>{out.steps.push(...r.steps);out.uniq+=r.uniq;out.tot+=r.tot;out.liftMin+=r.liftMin;out.skiMin+=r.skiMin;cov=r.cov;if(r.finish)t=r.finish;for(const a of r.avail)if(!out.avail.includes(a))out.avail.push(a)};
+  for(const s of q){
+    const ch=s.poi?{p:s.poi}:choosePoi(s.type,cur,t,st,used);if(!ch)continue;const poi=ch.p;
+    const end=s.forced?t+travel(st,cur,poi.node,t)+1:Math.max(s.at,t+travel(st,cur,poi.node,t)+1);
+    if(end===Infinity||(!s.forced&&end>tm(S.t1)-30))continue;
+    const r=plan(Object.assign({},c0,{from:cur,home:poi.node,t0:t,end,cov0:cov,routeOnly:!!s.forced}),st);
+    if(!r.home)continue;add(r);cur=poi.node;
+    const t1=t+poi.walk;out.steps.push({t,end:t1+s.min+poi.walk,a:{k:'stop',poi,type:s.type,min:s.min,key:s.k,forced:!!s.forced,label:s.label},nw:0,all:0});
+    t=t1+s.min+poi.walk;used.add(poi.id);
+  }
+  const r=plan(Object.assign({},c0,{from:cur,t0:t,end:tm(S.t1),cov0:cov}),st);add(r);out.home=r.home;
+  out.cov=cov;out.finish=out.steps.length?out.steps[out.steps.length-1].end:null;
+  return out;
+}
+function replan(){planId++;P=buildDay(D.base);if(D.ci>P.steps.length)D.ci=0;saveD();render()}
+
+/* ---------- GPS ---------- */
+let pos=null,act={mode:'none'},sim=false,lastLiftAlong={},watch=null;
+function locate(p,acc){
+  pos={p,acc,ts:Date.now()};track.push(p);if(track.length>8)track.shift();
+  let at=null,ad=Infinity;for(const n in NC){const d=Math.hypot(p[0]-NC[n][0],p[1]-NC[n][1]);if(d<ad){ad=d;at=n}}
+  const thr=Math.max(35,Math.min(acc||0,80));
+  let lift=null,run=null;
+  for(const id in FL){const r=nearLine(p,FL[id]);if(r.d<thr&&(!lift||r.d<lift.d))lift={id,...r}}
+  for(const id in FR)for(const L of FR[id]){const r=nearLine(p,L);if(r.d<thr&&(!run||r.d<run.d))run={id,...r,L}}
+  let riding=false;
+  if(lift){const prev=lastLiftAlong[lift.id];riding=prev!==undefined&&lift.frac-prev.f>0.015&&Date.now()-prev.t<120000;lastLiftAlong[lift.id]={f:lift.frac,t:Date.now()}}
+  if(lift&&riding)act={mode:'lift',id:lift.id,frac:lift.frac};   // moving along a lift beats being near a station
+  else if(ad<90)act={mode:'at',node:at,d:ad};
+  else if(lift&&(!run||lift.d+10<run.d))act={mode:'lift',id:lift.id,frac:lift.frac};
+  else if(run)act={mode:'run',id:run.id,frac:run.frac,L:run.L};
+  else act={mode:'off',node:at,d:ad};
+  // On a lift line that also runs along a piste, one fix can't tell riding from skiing: wait for the next fix
+  // Mid-way along a lift line, one fix can't tell riding from skiing or standing nearby: wait for the next fix
+  act.amb=!!(lift&&!riding&&act.mode!=='lift'&&lift.d<20&&lift.frac>0.05&&lift.frac<0.95)||!!(lift&&run&&!riding&&act.mode==='run');
+  if(run&&act.mode!=='lift'&&!act.amb){const b=D.buckets[run.id]=D.buckets[run.id]||Array(20).fill(0);b[Math.min(19,Math.floor(run.frac*20))]=1}
+  follow();saveD();
+  const before=P&&P.steps[D.ci]?instr(P.steps[D.ci].a):'',beforeNext=P&&P.steps[D.ci+1]?instr(P.steps[D.ci+1].a,P.steps[D.ci].a):'';
+  const re=autoCheck();if(!re)render();
+  drawMe();
+  if(re){const cur=P.steps[D.ci];const now=cur?instr(cur.a):'';if(now!==before&&now!==beforeNext)say('Change of plan: '+now+'.')}
+  voiceTick();
+}
+let lastAuto=0,offCount=0;
+function expectedNow(cur){const a=cur.a;const on=(act.mode==='lift'&&a.l&&a.l.id===act.id)||(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id));return on?cur.t+act.frac*(cur.end-cur.t):cur.t}
+function autoCheck(){
+  if(!P||act.amb||Date.now()-lastAuto<150000)return false;const cur=P.steps[D.ci];if(!cur||cur.a.k==='stop')return false;
+  const n=nowMin();if(n<tm(OFF.open)-30||n>tm(S.t1))return false;
+  offCount=onPlan()?0:offCount+1;
+  const diff=n-expectedNow(cur),late=diff>8,early=diff<-12,off=offCount>=2;
+  if(!(late||early||off))return false;
+  const h=hereStart();if(!h)return false;
+  D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0;lastAuto=Date.now();offCount=0;replan();
+  const el=$('off');el.style.display='block';el.textContent=(off?'You left the planned route':late?`You were ${Math.round(diff)} min behind`:`You were ${Math.round(-diff)} min ahead`)+`, so the plan was rebuilt from where you are. It still gets you back to ${NODES[S.start][0]} by ${S.t1}.`;
+  autoMsgAt=Date.now();return true;
+}
+let autoMsgAt=0;
+function follow(){
+  if(!P||act.amb)return;const st=P.steps;
+  for(let i=D.ci;i<Math.min(st.length,D.ci+8);i++){const a=st[i].a;
+    const hit=(act.mode==='lift'&&a.l&&a.l.id===act.id)||(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id))||(act.mode==='at'&&stepFrom(a)===act.node&&i>D.ci&&stepFrom(st[D.ci].a)!==act.node);
+    if(hit){for(let j=D.ci;j<i;j++){const b=st[j].a;if(b.k==='stop'){if(b.key)D.done[b.key]=true;if(b.forced)D.now=null}}D.ci=i;return}}
+}
+const stepFrom=a=>a.k==='up'?a.l.from:a.k==='down'?a.l.to:a.k==='ski'?a.d.from:a.k==='stop'?a.poi.node:null;
+const onPlan=()=>{if(!P||act.mode==='none'||act.mode==='at'||act.mode==='off')return true;if(D.base&&D.base.via===act.mode+act.id)return true;const st=P.steps;for(let i=Math.max(0,D.ci-1);i<Math.min(st.length,D.ci+3);i++){const a=st[i].a;if(act.mode==='lift'&&a.l&&a.l.id===act.id)return true;if(act.mode==='run'&&a.k==='ski'&&a.d.parts.some(p=>p.id===act.id))return true}return false};
+function startGps(){
+  const BG=plug('BackgroundGeolocation');
+  if(BG){   // keeps delivering positions with the screen off (iOS "Always" location + background mode)
+    BG.addWatcher({backgroundTitle:'Ski Assist is guiding you',backgroundMessage:'Voice guidance continues with the screen off.',requestPermissions:true,stale:false,distanceFilter:5},
+      (loc,err)=>{if(err){gpsChip('bad',err.code==='NOT_AUTHORIZED'?'Location blocked':'No GPS fix');return}if(sim||!loc)return;
+        gpsChip('ok','GPS ±'+Math.round(loc.accuracy)+' m');locate(xy([loc.latitude,loc.longitude]),loc.accuracy)}).catch(()=>gpsChip('bad','No GPS'));
+    return;
+  }
+  if(!('geolocation' in navigator)){gpsChip('bad','No GPS');return}
+  watch=navigator.geolocation.watchPosition(g=>{if(sim)return;gpsChip('ok','GPS ±'+Math.round(g.coords.accuracy)+' m');locate(xy([g.coords.latitude,g.coords.longitude]),g.coords.accuracy)},
+    e=>gpsChip('bad',e.code===1?'Location blocked':'No GPS fix'),{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+}
+const gpsChip=(c,t)=>{const ch=$('cGps');ch.className='dot '+c;ch.lastElementChild.textContent=t.replace(/^GPS /,'')};
+function hereStart(){
+  const mps=+S.pace*1000/60,now=Math.max(nowMin(),tm(OFF.open));
+  if(act.mode==='lift'){const l=LIFTS.find(x=>x.id===act.id);if(l)return {from:l.to,t0:now+(1-act.frac)*l.ride}}
+  if(act.mode==='run'){const ds=DESC.filter(d=>d.parts.some(p=>p.id===act.id));if(ds.length){const d=ds.sort((a,b)=>a.parts.length-b.parts.length)[0];return {from:d.to,t0:now+(1-act.frac)*RUN[act.id].len/mps}}}
+  if(act.mode==='off'&&act.d>3000)return null;
+  if(act.mode==='at'||act.mode==='off')return {from:act.node,t0:now+(act.mode==='off'?5:0)};
+  return null;
+}
+
+/* ---------- voice guidance ---------- */
+let voice=false,said=new Set(),track=[],wake=null,planId=0;
+const sp=id=>pub(id).replace(/^(\d+)([a-d])$/i,(m,n,l)=>n+' '+l.toUpperCase());
+const rname=id=>RUN[id].name.split(' – ')[0].split(' (')[0];
+// Jasná signs lifts by code (A5), Stuhleck by name (Promibahn)
+const lname=l=>{if(RES==='jasna')return 'lift '+sp(l.id);const p=l.sid?LIFTS.find(x=>x.id===l.sid):l;return 'the '+p.name};
+const bearing=(a,b)=>(Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI+360)%360;
+const COMPASS=['north','north-east','east','south-east','south','south-west','west','north-west'];
+const compass=b=>COMPASS[Math.round(b/45)%8];
+const recent=new Map();
+function say(text,key){
+  if(key){if(said.has(key))return;said.add(key)}
+  const core=text.replace(/^Change of plan: /,'').toLowerCase();for(const [t,at] of recent)if(Date.now()-at<180000&&(t===core||t.includes(core.replace(/\.$/,''))))return;recent.set(core,Date.now());
+  $('vLast').textContent='🔊 '+text;
+  if(!voice)return;
+  const TTS=plug('TextToSpeech');
+  if(TTS){TTS.stop().catch(()=>{}).finally(()=>TTS.speak({text,lang:'en-GB',rate:1,category:'playback',queueStrategy:0}).catch(()=>{}));return}
+  if(!window.speechSynthesis)return;
+  try{const u=new SpeechSynthesisUtterance(text);u.lang='en-GB';u.rate=1;const v=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));if(v.length)u.voice=v.find(x=>/GB|UK/i.test(x.lang+x.name))||v[0];speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+}
+async function keepAwake(on){if(NATIVE)return;try{if(on&&'wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(voice&&document.visibilityState==='visible')keepAwake(true)});
+// direction leaving node n for step a: bearing of the first ~120 m of its line
+function outBearing(n,a){
+  const c=NC[n];if(!c)return null;let lines=[];
+  if(a.k==='up'&&FL[a.l.id])lines=[FL[a.l.id]];
+  else if(a.k==='down'&&FL[a.l.id])lines=[{P:FL[a.l.id].P.slice().reverse()}];
+  else if(a.k==='ski')lines=FR[a.d.parts[0].id]||[];
+  else if(a.k==='stop'||a.k==='walk')return null;
+  let best=null;
+  for(const L of lines)for(const P of [L.P,L.P.slice().reverse()]){const d=Math.hypot(P[0][0]-c[0],P[0][1]-c[1]);if(!best||d<best.d)best={d,P}}
+  if(!best||best.d>250)return null;const P=best.P;let acc=0,q=P[P.length-1];
+  for(let i=1;i<P.length;i++){acc+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(acc>=120){q=P[i];break}}
+  return bearing(P[0],q);
+}
+function inBearing(){if(act.mode==='lift'&&FL[act.id]){const P=FL[act.id].P;return bearing(P[P.length-2],P[P.length-1])}
+  for(let i=track.length-2;i>=0;i--){const a=track[i],b=track[track.length-1];if(Math.hypot(b[0]-a[0],b[1]-a[1])>25)return bearing(a,b)}return null}
+function turnWords(inB,outB){if(outB==null)return '';const c='heading '+compass(outB);if(inB==null)return c;let d=((outB-inB+540)%360)-180;const ad=Math.abs(d);
+  const t=ad<25?'straight on':ad<60?(d>0?'bear right':'bear left'):ad<150?(d>0?'turn right':'turn left'):'turn back';return t+', '+c}
+function instr(a,prev){
+  if(a.k==='up')return `take ${lname(a.l)} up to ${NODES[a.l.to][0]}`;
+  if(a.k==='down')return `ride ${lname(a.l)} down to ${NODES[a.l.from][0]}`;
+  if(a.k==='walk')return `walk over to ${NODES[a.to][0]}`;
+  if(a.k==='stop')return `stop for ${a.type==='lunch'?'lunch':'a drink'} at ${a.poi.name}`;
+  const main=a.d.parts.filter(p=>p.f>=0.5);const r=(main[0]||a.d.parts[0]).id;
+  return `${prev&&prev.k==='ski'?'continue onto':'ski'} run ${sp(r)}, ${rname(r)}, to ${NODES[a.d.to][0]}`;
+}
+const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+// Where does the line I'm on (L) meet the next leg? Returns the junction point ahead of me, or null.
+function junction(L,fracNow,leg){
+  let cands=[];
+  if(leg.k==='run'){for(const M of FR[leg.id]||[])M.P.forEach((q,i)=>{const r=nearLine(q,L);if(r.d<45)cands.push({q,f:r.frac,M,i})})}
+  else if(leg.k==='lift'&&FL[leg.id])cands=[{q:FL[leg.id].P[0],f:nearLine(FL[leg.id].P[0],L).frac}];
+  else if(leg.k==='node'&&NC[leg.node])cands=[{q:NC[leg.node],f:nearLine(NC[leg.node],L).frac}];
+  cands=cands.filter(c=>c.f>fracNow-0.01).sort((a,b)=>a.f-b.f);
+  return cands[0]||null;
+}
+function legOut(J){if(!J||!J.M)return null;const P=J.M.P;let acc=0,q=P[P.length-1];for(let i=J.i+1;i<P.length;i++){acc+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(acc>=100){q=P[i];break}}if(q===P[J.i])return null;return bearing(P[J.i],q)}
+function voiceTick(){
+  if(!P||!P.steps.length)return;const st=P.steps,i=D.ci,cur=st[i],nx=st[i+1];if(!cur)return;const k=planId+':'+i;
+  const node=stepFrom(cur.a);
+  // at the start of the current step
+  if(act.mode==='at'&&act.node===node){
+    if(cur.a.k==='stop')say(`You've reached ${cur.a.poi.name}. Enjoy! Tap finished when you're ready to ski on.`,k+':arr');
+    else{const pk=planId+':'+(i-1)+':';if([...said].some(x=>x.startsWith(pk)&&/:near$|:top$/.test(x)))return;
+      const tag=(cur.a.k==='ski'?'run '+sp((cur.a.d.parts.find(p=>p.f>=0.5)||cur.a.d.parts[0]).id)+',':cur.a.l?lname(cur.a.l)+' ':'').toLowerCase();
+      if(tag&&[...recent].some(([t,at])=>Date.now()-at<180000&&t.includes(tag)))return;
+      const tw=cur.a.k==='ski'?turnWords(inBearing(),outBearing(node,cur.a)):'';say(cap(instr(cur.a,st[i-1]&&st[i-1].a))+(tw?', '+tw:'')+'.',k+':start')}
+    return;
+  }
+  if(!nx)return;
+  const end=cur.a.k==='up'?cur.a.l.to:cur.a.k==='down'?cur.a.l.from:cur.a.k==='ski'?cur.a.d.to:null;if(!end)return;
+  const onCur=(act.mode==='lift'&&cur.a.l&&cur.a.l.id===act.id)||(act.mode==='run'&&cur.a.k==='ski'&&cur.a.d.parts.some(p=>p.id===act.id));
+  if(!onCur)return;
+  const tw=nx.a.k==='ski'?turnWords(inBearing(),outBearing(end,nx.a)):'';
+  if(act.mode==='lift'&&act.frac>0.75){say(`Arriving at ${NODES[end][0]}. Then ${instr(nx.a,cur.a)}${tw?', '+tw:''}.`,k+':top');return}
+  if(act.mode==='run'&&pos){
+    // next leg: the next run inside this same descent, else the next step
+    let leg=null,legText='';
+    if(cur.a.k==='ski'){const j=cur.a.d.parts.findIndex(p=>p.id===act.id);if(j>=0&&j<cur.a.d.parts.length-1){const id=cur.a.d.parts[j+1].id;leg={k:'run',id};legText=`turn onto run ${sp(id)}, ${rname(id)}`}}
+    if(!leg){const a=nx.a;legText=instr(a,cur.a);leg=a.k==='ski'?{k:'run',id:a.d.parts[0].id}:a.k==='up'||a.k==='down'?{k:'lift',id:a.l.id}:{k:'node',node:stepFrom(a)}}
+    if(leg.k==='run'&&leg.id===act.id)return;
+    let J=act.L?junction(act.L,act.frac,leg):null;
+    let q=J?J.q:(NC[end]||null);if(!q)return;
+    const d=Math.hypot(pos.p[0]-q[0],pos.p[1]-q[1]);
+    const tw=leg.k==='lift'||leg.k==='node'?'':turnWords(inBearing(),J&&J.M?legOut(J):outBearing(end,nx.a));
+    const straight=/^straight on/.test(tw),lk=k+':'+(leg.id||leg.node);
+    if(leg.k==='run'&&straight&&J)return;
+    if(d<=300&&d>90)say(`In about ${Math.max(50,Math.round(d/50)*50)} metres, ${legText}${tw?', '+tw:''}.`,lk+':near');
+    else if(d<=90){if(!said.has(lk+':near'))say(`${cap(legText)}${tw?', '+tw:''}.`,lk+':near');else say(`${tw&&!straight?cap(tw.split(',')[0])+' now':'Now'}: ${legText}.`,lk+':now')}
+  }
+}
+$('bVoice').addEventListener('click',e=>{voice=!voice;const b=e.currentTarget;b.setAttribute('aria-pressed',voice);b.textContent=voice?'🔊':'🔇';b.setAttribute('aria-label',voice?'Voice guidance on':'Voice guidance off');store.set('jp.voice',voice);keepAwake(voice);
+  if(voice){said.clear();said.add(planId+':'+D.ci+':start');const cur=P&&P.steps[D.ci];say('Voice guidance on.'+(cur?' '+cap(instr(cur.a,P.steps[D.ci-1]&&P.steps[D.ci-1].a))+'.':''))}else if(window.speechSynthesis)speechSynthesis.cancel()});
+$('nBig').addEventListener('click',()=>{const cur=P&&P.steps[D.ci];if(!cur)return;const n=stepFrom(cur.a);const tw=turnWords(inBearing(),outBearing(n,cur.a));say(cap(instr(cur.a,P.steps[D.ci-1]&&P.steps[D.ci-1].a))+(tw?', '+tw:'')+'.')});
+
+/* ---------- map ---------- */
+let map=null,LG={},meM=null,meC=null,planL=null;
+function initMap(){
+  if(!window.L){$('map').textContent='Map could not load (no connection?). The plan below still works.';$('map').style.padding='60px 16px';return}
+  map=L.map('map',{zoomControl:false,attributionControl:true}).setView(RC.center,13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
+  L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png',{maxZoom:18,opacity:.55,attribution:'© OpenSnowMap'}).addTo(map);
+  planL=L.layerGroup().addTo(map);
+  map.on('click',e=>{if(!sim)return;gpsChip('ok','Test position');locate(xy([e.latlng.lat,e.latlng.lng]),10)});
+}
+function drawNet(){
+  if(!map||!GEO)return;for(const k in LG)LG[k].remove();LG={};const st=eff();
+  const col={e:'#1d63e0',m:'#d9252e',d:'#111'};
+  for(const id in GEO.runs||{}){const r=RUN[id];if(!r)continue;const o=st.runs[id];
+    LG['r'+id]=L.polyline(GEO.runs[id],{color:o?col[r.d]:'#8a94a6',weight:o?4:2,opacity:o?.9:.6,dashArray:o?null:'4 6'}).bindTooltip(id+' '+r.name+(o?'':' (closed)')).addTo(map)}
+  for(const id in GEO.lifts||{}){const l=LIFTS.find(x=>x.id===id);if(!l)continue;const o=st.lifts[id];
+    LG['l'+id]=L.polyline(GEO.lifts[id],{color:o?'#222':'#8a94a6',weight:2,dashArray:o?'1 0':'3 5'}).bindTooltip(id+' '+l.name+(o?'':' (closed)')).addTo(map)}
+}
+function geomOf(a){if(a.k==='stop')return [];if(a.l)return GEO&&GEO.lifts[a.l.id]?[GEO.lifts[a.l.id]]:[];if(a.k==='ski')return a.d.parts.flatMap(p=>GEO&&GEO.runs[p.id]?GEO.runs[p.id]:[]);return []}
+function drawPlan(){
+  if(!map||!planL||!P)return;planL.clearLayers();
+  for(let i=D.ci;i<Math.min(P.steps.length,D.ci+4);i++){const g=geomOf(P.steps[i].a);for(const ln of g)L.polyline(ln,{color:i===D.ci?'#ffb703':'#ffd166',weight:i===D.ci?11:8,opacity:i===D.ci?.75:.45,interactive:false}).addTo(planL)}
+  planL.eachLayer(l=>l.bringToBack&&l.bringToBack());
+  for(const x of P.steps.slice(D.ci))if(x.a.k==='stop'&&NC[x.a.poi.node])L.marker(ll(NC[x.a.poi.node]),{title:x.a.poi.name}).bindTooltip((x.a.type==='lunch'?'🍽 ':'🍺 ')+x.a.poi.name+' '+hm(x.t)).addTo(planL);
+}
+function drawMe(){
+  if(!map||!pos)return;const latlng=ll(pos.p);
+  if(!meM){meC=L.circle(latlng,{radius:pos.acc||10,color:'#1d63e0',weight:1,fillOpacity:.12}).addTo(map);meM=L.circleMarker(latlng,{radius:8,color:'#fff',weight:3,fillColor:'#1d63e0',fillOpacity:1}).addTo(map);map.setView(latlng,15)}
+  else{meM.setLatLng(latlng);meC.setLatLng(latlng).setRadius(pos.acc||10)}
+}
+function fitAll(){if(!map)return;const pts=[];for(const id in FL)pts.push(...GEO.lifts[id]);if(pts.length)map.fitBounds(pts,{padding:[20,20]})}
+
+/* ---------- render ---------- */
+function stepTitle(a){
+  if(a.k==='up')return `Take ${lb(a.l.id)} up to ${esc(NODES[a.l.to][0])}`;
+  if(a.k==='down')return `Ride ${lb(a.l.id)} down to ${esc(NODES[a.l.from][0])}`;
+  if(a.k==='walk')return `Walk to ${esc(NODES[a.to][0])}`;
+  if(a.k==='stop')return `${a.type==='lunch'?'🍽 Lunch':'🍺 Drink'} at ${esc(a.poi.name)}`;
+  return `Ski ${badges(a.d.parts)} to ${esc(NODES[a.d.to][0])}`;
+}
+function render(){
+  if(!P)return;const st=P.steps,cur=st[D.ci],nx=st[D.ci+1];
+  const w=[];const e=eff();
+  if(!st.length){$('nLbl').textContent='No plan';$('nBig').textContent='Nothing to ski with the current status';$('nThen').textContent='';$('nWhen').textContent=''}
+  else if(!cur){$('nLbl').textContent='Done';$('nBig').innerHTML=`Back at ${esc(NODES[P.base][0])} 🎿`;$('nThen').textContent='That was the whole plan.';$('nWhen').textContent=''}
+  else{
+    $('nLbl').textContent=D.ci===0&&!D.base?'First step':'Now';
+    $('nBig').innerHTML=stepTitle(cur.a);
+    $('bDone').innerHTML=cur.a.k==='stop'?'<span>▶</span>Finished':'<span>✓</span>Done';
+    $('nThen').innerHTML=nx?'Then: '+stepTitle(nx.a):'Then you are back at the car';
+    const diff=Math.round(nowMin()-expectedNow(cur));
+    const sameDay=nowMin()>tm(OFF.open)-30&&nowMin()<tm(OFF.close)+30;
+    $('nWhen').innerHTML=`Planned ${hm(cur.t)}`+(sameDay&&Math.abs(diff)>=3?` · <span class="${diff>0?'late':'early'}">${Math.abs(diff)} min ${diff>0?'behind':'ahead'}</span>`:'');
+  }
+  const offEl=$('off');
+  if(act.mode!=='none'&&!onPlan()&&!(cur&&cur.a.k==='stop')){offEl.style.display='block';offEl.textContent=`You're on ${act.mode==='lift'?'lift '+act.id:'run '+act.id}, which isn't the next step. Tap “Re-plan from here” to get a new route from where you are.`}
+  else if(RES==='jasna'&&S.area!=='N'&&!e.lifts.A2){offEl.style.display='block';offEl.textContent='A2 Kosodrevina – Chopok is closed: the south summit is out of reach.'}
+  else if(!D.now&&Date.now()-autoMsgAt>60000)offEl.style.display='none';
+  let where='Locating…';
+  if(act.mode==='at')where='At '+NODES[act.node][0];else if(act.mode==='lift')where='On lift '+act.id+' · '+Math.round(act.frac*100)+'%';else if(act.mode==='run')where='On run '+act.id+' '+RUN[act.id].name;else if(act.mode==='off')where=Math.round(act.d)+' m from '+NODES[act.node][0];
+  if(!GEO&&pos)where='Map data still loading – position not matched yet';
+  $('where').textContent=where;
+  const doneM=Object.entries(covFrac()).reduce((s,[id,f])=>s+f*RUN[id].len,0);
+  $('sum').innerHTML=[['hi',km(doneM)+' km','skied today'],['',km(P.uniq)+' km','new runs to come'],['',Math.round(P.liftMin)+' min','on lifts'],['',P.finish?hm(P.finish):'–','back at the car']].map(([c,b,s])=>`<div class="k ${c}"><b>${b}</b><span>${s}</span></div>`).join('');
+  const ch=[];st.forEach((s,i)=>{if(!ch.length||(s.a.k==='up'&&ch[ch.length-1].last==='ski'))ch.push({st:[],last:null});const c=ch[ch.length-1];c.st.push({s,i});c.last=s.a.k==='stop'?'ski':s.a.k});
+  const sig=c=>c.st.map(({s})=>s.a.k==='ski'?s.a.d.parts.map(x=>x.id).join('+'):s.a.k+(s.a.l?s.a.l.id:s.a.to)).join('>');
+  const grp=[];for(const c of ch){const fresh=c.st.some(({s})=>s.nw>50||s.a.k==='stop')||c.st.some(({i})=>i>=D.ci-1&&i<=D.ci+1);const g=grp[grp.length-1];const m=c.st.reduce((a,{s})=>a+s.all,0);
+    if(!fresh&&g&&g.rep&&g.sig===sig(c)){g.n++;g.end=c.st[c.st.length-1].s.end;g.m+=m;g.last=c.st[c.st.length-1].i}else grp.push({rep:!fresh,sig:sig(c),n:1,c,end:c.st[c.st.length-1].s.end,m,last:c.st[c.st.length-1].i})}
+  const li=({s,i})=>{const a=s.a;const cls=i<D.ci?'done':i===D.ci?'cur':'';const d=a.k==='stop'?`<span class="d" style="color:var(--mut)">${a.forced?'open-ended':a.min+' min'}</span>`:a.k==='ski'?(s.nw>50?`<span class="d new">+${km(s.nw)} km</span>`:`<span class="d">${km(s.all)} km</span>`):`<span class="d" style="color:var(--mut)">${Math.round(a.min)} min</span>`;
+    return `<li class="${cls}${a.k==='stop'?' stop':''}" data-i="${i}"><time>${hm(s.t)}</time><span class="t">${stepTitle(a)}${a.k==='stop'?`<span class="s">${esc(a.poi.note)}</span>`:''}</span>${d}</li>`};
+  $('steps').innerHTML=grp.map(g=>g.rep?`<li class="lap ${g.last<D.ci?'done':''}"><time>${hm(g.c.st[0].s.t)}</time><span class="t">Repeat lap${g.n>1?' ×'+g.n:''}<span class="s">${g.c.st.map(({s})=>s.a.k==='ski'?badges(s.a.d.parts):s.a.l?lb(s.a.l.id):'walk').join(' ')}</span><span class="s">${hm(g.c.st[0].s.t)}–${hm(g.end)}</span></span><span class="d">${km(g.m)} km</span></li>`:g.c.st.map(li).join('')).join('')||'<li><span></span><span class="t">No plan</span></li>';
+  drawPlan();
+}
+function cols(){
+  const st=eff();
+  const row=(kind,x,label)=>`<label class="tg"><input type="checkbox" data-k="${kind}" data-id="${esc(x.id)}" ${st[kind][x.id]?'checked':''}>${kind==='runs'?badge(x.id):lb(x.id)}<span class="n">${esc(label)}</span>${x.id in S.over[kind]?'<em>changed</em>':''}</label>`;
+  const nm=s=>RC.areas?(s==='S'?'South ':'North '):'';
+  const side=s=>`<div><h3>${nm(s)}lifts</h3>${LIFTS.filter(l=>!l.hide&&NODES[l.from][2]===s).map(l=>row('lifts',l,l.name)).join('')}</div><div><h3>${nm(s)}runs</h3>${RUNS.filter(r=>!r.hide&&r.side===s).map(r=>row('runs',r,r.name+' · '+km(r.len)+' km')).join('')}</div>`;
+  $('cols').innerHTML=RC.areas?side('S')+side('N'):side('N');
+}
+
+/* ---------- events ---------- */
+function seg(id,key){const el=$(id);const sync=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;sync();saveS();settingsChanged()});sync()}
+function settingsChanged(){if(D.base||nowMin()>tm(S.t0)){const h=hereStart();if(h&&pos){D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0}}replan();drawNet()}
+$('sStart').innerHTML=RC.parks.map(([v,t])=>`<button data-v="${v}">${esc(t)}</button>`).join('');
+if(!RC.areas)$('fArea').style.display='none';
+$('stopNote').textContent=RC.note;
+document.querySelectorAll('#sRes button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===RES);b.addEventListener('click',()=>{if(b.dataset.v===RES)return;store.set('jp.resort',b.dataset.v);location.reload()})});
+seg('sStart','start');seg('sArea','area');seg('sLw','lw');
+$('rTitle').textContent=RC.name;
+const sheet=$('sheet');
+function openSheet(){if(location.hash!=='#setup')history.pushState(null,'','#setup');sheet.classList.add('open');$('bBack').focus()}
+function closeSheet(){if(location.hash==='#setup')history.back();sheet.classList.remove('open')}
+window.addEventListener('popstate',()=>{sheet.classList.toggle('open',location.hash==='#setup')});
+if(location.hash==='#setup')sheet.classList.add('open');
+$('bSet').addEventListener('click',openSheet);$('bRes').addEventListener('click',openSheet);$('bBack').addEventListener('click',closeSheet);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('open'))closeSheet()});
+// swipe left on the top panel opens settings, swipe right on settings closes them
+const swipe=(el,dir,fn)=>{let x0=null,y0=0;el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY},{passive:true});
+  el.addEventListener('touchend',e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>70&&Math.abs(dy)<50&&Math.sign(dx)===dir)fn()},{passive:true})};
+swipe($('top'),-1,openSheet);swipe(sheet,1,closeSheet);
+['t0','t1','pace','q'].forEach(id=>{$(id).value=S[id];$(id).addEventListener('change',()=>{S[id]=$(id).value;saveS();if(id==='t0'&&!D.base){replan();return}settingsChanged()})});
+$('bRe').addEventListener('click',()=>{const h=hereStart();if(!h){$('off').style.display='block';$('off').textContent=act.mode==='off'?'You are more than 3 km from the resort, so there is nothing to re-plan from yet. Use test mode in Settings to try it.':'No position yet. Allow location access, or turn on test mode in Settings and tap the map.';return}
+  D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0;replan()});
+$('bDone').addEventListener('click',()=>{if(!P||D.ci>=P.steps.length)return;const a=P.steps[D.ci].a;
+  if(a.k==='stop'){if(a.key)D.done[a.key]=true;if(a.forced)D.now=null;D.base={from:a.poi.node,t0:Math.max(nowMin(),P.steps[D.ci].t+5),cov0:covFrac(),via:'at'+a.poi.node};D.ci=0;replan();return}
+  D.ci++;saveD();render()});
+function goNow(type){const st=eff();const h=hereStart()||(P&&P.steps[D.ci]?{from:stepFrom(P.steps[D.ci].a)||S.start,t0:Math.max(nowMin(),P.steps[D.ci].t)}:{from:S.start,t0:nowMin()});
+  const ch=choosePoi(type,h.from,h.t0,st,new Set(),35);
+  if(!ch){$('off').style.display='block';$('off').textContent='No open '+(type==='lunch'?'restaurant':'bar')+' within about 35 minutes from here.';return}
+  D.now={type,poi:ch.p.id};D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0;replan();
+  $('off').style.display='block';$('off').textContent=`${ch.p.name} (${ch.p[type]}/10): ${ch.p.note} About ${Math.round(ch.tr)} min away. Tap “Finished – continue” when you are ready to ski on.`}
+$('bBeer').addEventListener('click',()=>goNow('drink'));
+$('bLunch').addEventListener('click',()=>goNow('lunch'));
+$('bNew').addEventListener('click',()=>{D={base:null,ci:0,buckets:{},done:{},now:null};saveD();replan()});
+function stopsUI(){$('stopsUI').innerHTML=STOPS.map(s=>{const c=S.stops[s.k];return `<div class="tg" style="flex-wrap:wrap"><input type="checkbox" data-s="${s.k}" ${c.on?'checked':''} aria-label="${s.label}"><span class="n" style="min-width:8em">${s.label}</span><input type="time" data-st="${s.k}" value="${c.at}" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 8px"><select data-sm="${s.k}" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg)">${[20,30,40,45,60,75,90].map(m=>`<option ${+c.min===m?'selected':''} value="${m}">${m} min</option>`).join('')}</select></div>`}).join('')}
+stopsUI();
+$('stopsUI').addEventListener('change',e=>{const el=e.target,k=el.dataset.s||el.dataset.st||el.dataset.sm;if(!k)return;if(el.dataset.s)S.stops[k].on=el.checked;if(el.dataset.st)S.stops[k].at=el.value;if(el.dataset.sm)S.stops[k].min=el.value;saveS();settingsChanged()});
+$('poiList').innerHTML=POIS.slice().sort((a,b)=>Math.max(b.drink,b.lunch)-Math.max(a.drink,a.lunch)).map(p=>`<li style="grid-template-columns:minmax(0,1fr) auto"><span class="t">${esc(p.name)}${p.ks?' 🥞':''} <span class="b l">${esc(NODES[p.node][0])}</span><span class="s">${esc(p.note)}</span></span><span class="d">${p.drink?'🍺 '+p.drink:''}${p.drink&&p.lunch?'<br>':''}${p.lunch?'🍽 '+p.lunch:''}</span></li>`).join('');
+$('bSim').addEventListener('click',e=>{sim=!sim;e.currentTarget.setAttribute('aria-pressed',sim);e.currentTarget.textContent=sim?'Test mode on: tap the map':'Test mode: tap map to move';gpsChip(sim?'ok':'',sim?'Test position':'GPS');if(sim)closeSheet()});
+$('bMe').addEventListener('click',()=>{if(map&&pos)map.setView(ll(pos.p),16)});
+$('bAll').addEventListener('click',fitAll);
+$('steps').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(!li)return;D.ci=+li.dataset.i;saveD();render()});
+$('cols').addEventListener('change',e=>{const i=e.target;if(!i.dataset.k)return;const k=i.dataset.k,id=i.dataset.id;const off=!!(k==='lifts'?OFF.lifts[id]:OFF.runs[id]);if(i.checked===off)delete S.over[k][id];else S.over[k][id]=i.checked;saveS();cols();settingsChanged()});
+$('reset').addEventListener('click',()=>{S.over={lifts:{},runs:{}};saveS();cols();settingsChanged()});
+
+if(/[?&]debug/.test(location.search))window.__jp={get P(){return P},get D(){return D},get act(){return act}};
+const READY=(async()=>{
+  initMap();
+  await loadStatus();cols();replan();
+  await loadGeo();drawNet();drawPlan();if(map&&!pos)fitAll();
+  startGps();
+  setInterval(async()=>{const before=JSON.stringify(OFF);await loadStatus();if(JSON.stringify(OFF)!==before){cols();settingsChanged()}else render()},5*60000);
+  if(!NATIVE&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+// Test hook: only active when the test runner sets window.__JP_TEST__ before the app loads.
+if(window.__JP_TEST__)Object.defineProperties(window.__JP_TEST__,Object.getOwnPropertyDescriptors({READY,get P(){return P},get D(){return D},get S(){return S},get act(){return act},get OFF(){return OFF},NC,ll,xy,eff,nowMin,POI,POIS,LIFTS,RUNS,NODES,tm,hm,get GEO(){return GEO}}));
+}
+</script>
+</body>
+</html>

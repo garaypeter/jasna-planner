@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.garaypeter.skiassist",
+  "appName": "Ski Assist",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b2a5b"
+  },
+  "server": {
+    "url": "https://garaypeter.github.io/ski-assist/",
+    "errorPath": "index.html"
+  }
+}
