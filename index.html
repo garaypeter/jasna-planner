@@ -34,56 +34,68 @@ h2{font-size:20px;font-weight:800;margin:0}
 <body>
 
 <style>
-.top{background:var(--band);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 0 14px}
-.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.bar h1{font-size:20px;font-weight:800;margin:0}
-.seg.rs{flex:1;max-width:220px;display:flex;background:#ffffff1a;border-radius:10px;padding:3px;gap:3px}.seg.rs button{flex:1;min-height:34px;border:0;border-radius:8px;background:none;color:#dce6fa;font:600 13px Montserrat,sans-serif;cursor:pointer}.seg.rs button[aria-pressed=true]{background:#fff;color:#0b2a5b}
-.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:#ffffff1a;border-radius:14px;padding:5px 10px}
-.chip i{width:8px;height:8px;border-radius:50%;background:#f5b400}.chip.ok i{background:#3ddc84}.chip.bad i{background:#ff5c5c}
-.now{margin-top:12px}
-.now small{display:block;font-size:13px;color:#b9c9ea;font-weight:600}
-.now .big{font-size:clamp(22px,6vw,30px);font-weight:800;line-height:1.15;margin:4px 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.top{background:var(--band);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 0 12px;touch-action:pan-y}
+.bar{display:flex;align-items:center;gap:8px}
+.rname{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:0;background:none;border:0;color:#fff;padding:0;min-height:40px;cursor:pointer;text-align:left}
+.rname b{font-size:20px;font-weight:800;line-height:1.15}.rname small{font-size:11px;color:#9fb4dd;font-weight:700;letter-spacing:.02em;order:-1}
+.dot{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#c9d6f2}
+.dot i{width:9px;height:9px;border-radius:50%;background:#f5b400;flex:none}.dot.ok i{background:#3ddc84}.dot.bad i{background:#ff5c5c}
+.ib{width:42px;height:42px;border-radius:12px;border:0;background:#ffffff1a;color:#fff;font-size:19px;cursor:pointer;flex:none;display:grid;place-items:center}
+.ib[aria-pressed=true]{background:#3ddc84;color:#06301a}
+.whereT{margin-top:8px;font-size:14px;font-weight:700;color:#ffd166;display:flex;gap:6px;align-items:center}
+.now small{display:block;font-size:12px;color:#9fb4dd;font-weight:700;text-transform:none;margin-top:8px}
+.now .big{font-size:clamp(22px,6.2vw,30px);font-weight:800;line-height:1.15;margin:2px 0 4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;cursor:pointer}
 .now .then{color:#dce6fa;font-size:15px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.now .when{margin-top:8px;font-size:14px;font-weight:600}
+.now .when{margin-top:6px;font-size:13px;font-weight:600;color:#c9d6f2}
 .when .late{color:#ffb4b4}.when .early{color:#9ff0c0}
-.acts{display:flex;gap:10px;margin-top:12px}.acts .btn{flex:1}
-button.chip{border:0;color:#fff;cursor:pointer;min-height:32px;font:600 12px Montserrat,sans-serif}
-button.chip[aria-pressed=true]{background:#3ddc84;color:#06301a}
-#vLast{margin-top:6px;font-size:13px;color:#b9c9ea;min-height:1em}
-.now .big{cursor:pointer}
-#off{display:none;margin-top:10px;background:#ffb70326;border-radius:10px;padding:10px 12px;font-size:14px}
+#vLast{margin-top:4px;font-size:13px;color:#9fb4dd;min-height:0}#vLast:empty{display:none}
+#off{display:none;margin-top:8px;background:#ffb70326;border-radius:10px;padding:9px 12px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.stats .k{background:#ffffff14;border-radius:10px;padding:7px 8px}.stats .k b{display:block;font-size:17px;font-weight:800;line-height:1.2}.stats .k span{display:block;font-size:11px;color:#b9c9ea;line-height:1.25}
+.stats .k.hi{background:#ffffff2b}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.acts button{min-height:58px;border-radius:12px;border:0;background:#ffffff22;color:#fff;font:700 13px Montserrat,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
+.acts button span{font-size:20px;line-height:1}
+.acts button.p{background:var(--acc);color:#1a1200}
 </style>
-<header class="top"><div class="wrap">
-<div class="bar"><h1>Ski Assist</h1><div class="seg rs" id="sRes" role="group" aria-label="Resort"><button data-v="jasna">Jasná</button><button data-v="stuhleck">Stuhleck</button></div><span class="chip" id="cStat"><i></i><span>Status…</span></span><span class="chip" id="cGps"><i></i><span>GPS off</span></span><button class="chip vbtn" id="bVoice" aria-pressed="false">🔇 Voice off</button></div>
+<header class="top" id="top"><div class="wrap">
+<div class="bar">
+<button class="rname" id="bRes" aria-label="Resort and settings"><b><span id="rTitle">Ski Assist</span> ▾</b><small>SKI ASSIST</small></button>
+<span class="dot" id="cStat" title="Lift status"><i></i><span>Status…</span></span>
+<span class="dot" id="cGps" title="GPS"><i></i><span>GPS</span></span>
+<button class="ib" id="bVoice" aria-pressed="false" aria-label="Voice guidance">🔇</button>
+<button class="ib" id="bSet" aria-label="Settings">⚙</button>
+</div>
 <div class="now" id="now">
+<div class="whereT"><span aria-hidden="true">📍</span><span id="where">Locating…</span></div>
 <small id="nLbl">Next</small>
 <div class="big" id="nBig">Loading plan…</div>
 <div class="then" id="nThen"></div>
 <div class="when" id="nWhen"></div>
 <div id="vLast" aria-live="polite"></div>
 <div id="off"></div>
-<div class="acts"><button class="btn p" id="bRe">Re-plan from here</button><button class="btn s" id="bDone">Done ✓</button></div>
-<div class="acts"><button class="btn s" id="bBeer">🍺 Beer now</button><button class="btn s" id="bLunch">🍽 Lunch now</button></div>
+<div class="stats" id="sum"></div>
+<div class="acts">
+<button class="p" id="bRe"><span>↻</span>Re-plan</button>
+<button id="bBeer"><span>🍺</span>Beer now</button>
+<button id="bLunch"><span>🍽</span>Lunch now</button>
+<button id="bDone"><span>✓</span>Done</button>
+</div>
 </div>
 </div></header>
 
 <style>
 .mapw{position:relative}
-#map{height:min(52vh,460px);background:#dfe7f2}
+#map{height:min(48vh,440px);background:#dfe7f2}
 .mapbtn{position:absolute;right:10px;bottom:10px;z-index:500;display:flex;flex-direction:column;gap:8px}
 .mapbtn button{width:48px;height:48px;border-radius:12px;border:0;background:var(--card);color:var(--ink);box-shadow:0 2px 8px #0004;font-weight:800;cursor:pointer}
-#where{position:absolute;left:10px;top:10px;z-index:500;background:var(--card);color:var(--ink);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;box-shadow:0 2px 8px #0003;max-width:70%}
 .leaflet-container{font-family:inherit}
 </style>
 <div class="mapw"><div id="map" role="application" aria-label="Piste map with your position"></div>
-<div id="where">Locating…</div>
 <div class="mapbtn"><button id="bMe" aria-label="Centre on me">◎</button><button id="bAll" aria-label="Show whole resort">⤢</button></div></div>
 
 <style>
 main{padding:16px 0 30px}
-.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px;margin:12px 0}
-.k{background:var(--card);border-radius:12px;padding:10px 12px}.k b{display:block;font-size:22px;font-weight:800}.k span{font-size:12px;color:var(--mut)}
-.k.hi{background:var(--blue);color:#fff}.k.hi span{color:#dbe6ff}
 .card{background:var(--card);border-radius:14px;padding:14px}
 ol{list-style:none;margin:8px 0 0;padding:0}
 ol li{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 6px;border-top:1px solid var(--line);border-radius:6px}
@@ -94,12 +106,29 @@ ol li .d{font-size:13px;font-weight:700;white-space:nowrap}.d.new{color:var(--ok
 ol li.done{opacity:.45}ol li.cur{background:light-dark(#fff3c4,#3b3110)}
 ol li.stop{background:light-dark(#fff8e6,#2a2208)}
 ol li.lap{background:light-dark(#f6f8fc,#0b1a36)}
-details{margin-top:14px}summary{cursor:pointer;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:8px}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<main class="wrap">
+<h2>Today's plan</h2>
+<div class="card"><ol id="steps"></ol></div>
+<p class="note" style="margin-top:18px">Times are estimates from lift lengths, your pace and the queue setting. Lift and run status comes from the resort's own website every 15 minutes; always obey closures and signs on the mountain. Map data © OpenStreetMap contributors, pistes © OpenSnowMap.</p>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:2000;background:var(--bg);overflow-y:auto;transform:translateX(100%);transition:transform .25s ease;visibility:hidden;overscroll-behavior:contain;touch-action:pan-y}
+.sheet.open{transform:none;visibility:visible}
+.shbar{position:sticky;top:0;z-index:2;background:var(--band);color:#fff;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 14px 10px}
+.shbar h2{flex:1;font-size:19px;color:#fff}
+.shbar button{min-height:44px;border:0;border-radius:12px;background:#ffffff22;color:#fff;font:700 15px Montserrat,sans-serif;padding:0 14px;cursor:pointer}
+.shbody{padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
+.sec{background:var(--card);border-radius:14px;padding:14px;margin-bottom:14px}
+.sec h3{font-size:16px;margin:0 0 10px}
+details.sec summary{cursor:pointer;font-weight:800;font-size:16px;min-height:40px;display:flex;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
 .f label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:5px}
 .f select,.f input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
 .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
-.seg button{flex:1;min-height:40px;border:0;border-radius:8px;background:none;font-weight:600;font-size:14px;cursor:pointer;padding:0 4px}
+.seg button{flex:1;min-height:42px;border:0;border-radius:8px;background:none;font-weight:600;font-size:14px;cursor:pointer;padding:0 4px}
 .seg button[aria-pressed=true]{background:var(--band);color:#fff}
 .tg{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);cursor:pointer}
 .tg input{appearance:none;width:42px;height:24px;border-radius:12px;background:light-dark(#c9d3e3,#2a3f66);position:relative;flex:none;margin:0;cursor:pointer}
@@ -108,15 +137,13 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:800;font-size:18px;mi
 .tg .n{flex:1;font-size:14px}.tg em{font-style:normal;font-size:12px;font-weight:700;color:var(--red)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
 .cols h3{font-size:14px;margin:12px 0 4px;color:var(--mut)}
-.note{font-size:13px;color:var(--mut)}
-.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
 </style>
-<main class="wrap">
-<h2>Today's plan</h2>
-<div class="sum" id="sum"></div>
-<div class="card"><ol id="steps"></ol></div>
-
-<details id="dSet" open><summary>Settings</summary>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+<div class="shbar"><button id="bBack" aria-label="Back to the map">‹ Back</button><h2 id="shT">Settings</h2></div>
+<div class="shbody wrap">
+<section class="sec"><h3>Resort</h3><div class="seg" id="sRes" role="group" aria-label="Resort"><button data-v="jasna">Jasná</button><button data-v="stuhleck">Stuhleck</button></div></section>
+<section class="sec"><h3>Your day</h3>
 <div class="grid">
 <div class="f"><label>I park at</label><div class="seg" id="sStart"></div></div>
 <div class="f" id="fArea"><label>I ski on</label><div class="seg" id="sArea"><button data-v="S">South</button><button data-v="N">North</button><button data-v="X">Both</button></div></div>
@@ -126,21 +153,24 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:800;font-size:18px;mi
 <div class="f"><label for="q">Lift queues</label><select id="q"><option value="1">Short (1 min)</option><option value="3" selected>Normal (3 min)</option><option value="6">Busy (6 min)</option></select></div>
 <div class="f"><label>Priority</label><div class="seg" id="sLw"><button data-v="0.3">Most km</button><button data-v="0.8">Balanced</button><button data-v="2">Fewer lifts</button></div><p class="note" style="margin:6px 0 0">Most km: as many different slopes as possible, then the most km; lift time doesn't matter. Fewer lifts: the least time on lifts, long continuous descents, happy to repeat a good one. Balanced: in between.</p></div>
 </div>
-<h3 style="margin:16px 0 4px;font-size:16px">Food and drink stops</h3>
+<p class="note">Changing a setting re-plans from your current spot.</p>
+</section>
+<section class="sec"><h3>Food and drink stops</h3>
 <div id="stopsUI"></div>
 <p class="note" id="stopNote"></p>
+</section>
+<section class="sec"><h3>Day and testing</h3>
 <div class="row"><button class="btn g" id="bNew">Start the day over from the car park</button><button class="btn g" id="bSim" aria-pressed="false">Test mode: tap map to move</button></div>
-<p class="note">Changing a setting re-plans from your current spot. Test mode lets you try the app at home: tap anywhere on the map to pretend you are there.</p>
-</details>
-
-<details id="dPoi"><summary>Huts and bars</summary><ol id="poiList"></ol><p class="note">Only casual places you can walk into in ski boots. Ratings are mine, from the resort's descriptions and visitor reviews, weighted for atmosphere and views; drink stops get a bonus for outdoor seating.</p></details>
-<details id="dStat"><summary>Lift and run status</summary>
+<p class="note">Test mode lets you try the app at home: turn it on, then tap anywhere on the map to pretend you are there.</p>
+</section>
+<details class="sec" id="dPoi"><summary>Huts and bars</summary><ol id="poiList"></ol><p class="note">Only casual places you can walk into in ski boots. Ratings are mine, from the resort's descriptions and visitor reviews, weighted for atmosphere and views; drink stops get a bonus for outdoor seating.</p></details>
+<details class="sec" id="dStat"><summary>Lift and run status</summary>
 <p class="note" id="statNote"></p>
 <button class="btn g" id="reset">Reset to official status</button>
 <div class="cols" id="cols"></div>
 </details>
-<p class="note" style="margin-top:18px">Times are estimates from lift lengths, your pace and the queue setting. Lift and run status comes from the resort's own website every 15 minutes; always obey closures and signs on the mountain. Map data © OpenStreetMap contributors, pistes © OpenSnowMap.</p>
-</main>
+</div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -331,7 +361,7 @@ async function loadStatus(){
   try{const r=await fetch(RC.status+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
     if(d&&d.lifts&&d.runs){OFF={updated:String(d.updated||''),open:/^\d\d:\d\d$/.test(d.open)?d.open:'08:30',close:/^\d\d:\d\d$/.test(d.close)?d.close:'15:30',lifts:d.lifts,runs:d.runs};statAt=Date.now();store.set('jp.status.'+RES,OFF)}}
   catch(e){const c=store.get('jp.status.'+RES,null);if(c)OFF=c}
-  const ch=$('cStat');ch.className='chip '+(statAt?'ok':'bad');ch.lastElementChild.textContent=OFF.updated?'Status '+OFF.updated.replace(/^\d+\.\d+\.\d{4}\s*/,''):'No status';
+  const ch=$('cStat');ch.className='dot '+(statAt?'ok':'bad');ch.lastElementChild.textContent=OFF.updated?OFF.updated.replace(/^\d+\.\d+\.\d{4}\s*/,''):'No status';ch.title='Lift status updated '+(OFF.updated||'–');
   $('statNote').textContent=OFF.updated?`Official status from ${RC.source}, updated ${OFF.updated}. Switches you change are marked and stay on this phone.`:'Could not load the official status.';
 }
 
@@ -484,7 +514,7 @@ function startGps(){
   watch=navigator.geolocation.watchPosition(g=>{if(sim)return;gpsChip('ok','GPS ±'+Math.round(g.coords.accuracy)+' m');locate(xy([g.coords.latitude,g.coords.longitude]),g.coords.accuracy)},
     e=>gpsChip('bad',e.code===1?'Location blocked':'No GPS fix'),{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
 }
-const gpsChip=(c,t)=>{const ch=$('cGps');ch.className='chip '+c;ch.lastElementChild.textContent=t};
+const gpsChip=(c,t)=>{const ch=$('cGps');ch.className='dot '+c;ch.lastElementChild.textContent=t.replace(/^GPS /,'')};
 function hereStart(){
   const mps=+S.pace*1000/60,now=Math.max(nowMin(),tm(OFF.open));
   if(act.mode==='lift'){const l=LIFTS.find(x=>x.id===act.id);if(l)return {from:l.to,t0:now+(1-act.frac)*l.ride}}
@@ -583,7 +613,7 @@ function voiceTick(){
     else if(d<=90){if(!said.has(lk+':near'))say(`${cap(legText)}${tw?', '+tw:''}.`,lk+':near');else say(`${tw&&!straight?cap(tw.split(',')[0])+' now':'Now'}: ${legText}.`,lk+':now')}
   }
 }
-$('bVoice').addEventListener('click',e=>{voice=!voice;const b=e.currentTarget;b.setAttribute('aria-pressed',voice);b.textContent=voice?'🔊 Voice on':'🔇 Voice off';store.set('jp.voice',voice);keepAwake(voice);
+$('bVoice').addEventListener('click',e=>{voice=!voice;const b=e.currentTarget;b.setAttribute('aria-pressed',voice);b.textContent=voice?'🔊':'🔇';b.setAttribute('aria-label',voice?'Voice guidance on':'Voice guidance off');store.set('jp.voice',voice);keepAwake(voice);
   if(voice){said.clear();said.add(planId+':'+D.ci+':start');const cur=P&&P.steps[D.ci];say('Voice guidance on.'+(cur?' '+cap(instr(cur.a,P.steps[D.ci-1]&&P.steps[D.ci-1].a))+'.':''))}else if(window.speechSynthesis)speechSynthesis.cancel()});
 $('nBig').addEventListener('click',()=>{const cur=P&&P.steps[D.ci];if(!cur)return;const n=stepFrom(cur.a);const tw=turnWords(inBearing(),outBearing(n,cur.a));say(cap(instr(cur.a,P.steps[D.ci-1]&&P.steps[D.ci-1].a))+(tw?', '+tw:'')+'.')});
 
@@ -635,7 +665,7 @@ function render(){
   else{
     $('nLbl').textContent=D.ci===0&&!D.base?'First step':'Now';
     $('nBig').innerHTML=stepTitle(cur.a);
-    $('bDone').textContent=cur.a.k==='stop'?'Finished – continue':'Done ✓';
+    $('bDone').innerHTML=cur.a.k==='stop'?'<span>▶</span>Finished':'<span>✓</span>Done';
     $('nThen').innerHTML=nx?'Then: '+stepTitle(nx.a):'Then you are back at the car';
     const diff=Math.round(nowMin()-expectedNow(cur));
     const sameDay=nowMin()>tm(OFF.open)-30&&nowMin()<tm(OFF.close)+30;
@@ -650,7 +680,7 @@ function render(){
   if(!GEO&&pos)where='Map data still loading – position not matched yet';
   $('where').textContent=where;
   const doneM=Object.entries(covFrac()).reduce((s,[id,f])=>s+f*RUN[id].len,0);
-  $('sum').innerHTML=[['hi',km(doneM)+' km','skied today (GPS)'],['',km(P.uniq)+' km','new runs still planned'],['',P.steps.filter(x=>x.a.k==='stop').length+'','food and drink stops'],['',Math.round(P.liftMin)+' min','lift time planned'],['',P.finish?hm(P.finish):'–','back at '+NODES[P.base][0]]].map(([c,b,s])=>`<div class="k ${c}"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('sum').innerHTML=[['hi',km(doneM)+' km','skied today'],['',km(P.uniq)+' km','new runs to come'],['',Math.round(P.liftMin)+' min','on lifts'],['',P.finish?hm(P.finish):'–','back at the car']].map(([c,b,s])=>`<div class="k ${c}"><b>${b}</b><span>${s}</span></div>`).join('');
   const ch=[];st.forEach((s,i)=>{if(!ch.length||(s.a.k==='up'&&ch[ch.length-1].last==='ski'))ch.push({st:[],last:null});const c=ch[ch.length-1];c.st.push({s,i});c.last=s.a.k==='stop'?'ski':s.a.k});
   const sig=c=>c.st.map(({s})=>s.a.k==='ski'?s.a.d.parts.map(x=>x.id).join('+'):s.a.k+(s.a.l?s.a.l.id:s.a.to)).join('>');
   const grp=[];for(const c of ch){const fresh=c.st.some(({s})=>s.nw>50||s.a.k==='stop')||c.st.some(({i})=>i>=D.ci-1&&i<=D.ci+1);const g=grp[grp.length-1];const m=c.st.reduce((a,{s})=>a+s.all,0);
@@ -676,6 +706,18 @@ if(!RC.areas)$('fArea').style.display='none';
 $('stopNote').textContent=RC.note;
 document.querySelectorAll('#sRes button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===RES);b.addEventListener('click',()=>{if(b.dataset.v===RES)return;store.set('jp.resort',b.dataset.v);location.reload()})});
 seg('sStart','start');seg('sArea','area');seg('sLw','lw');
+$('rTitle').textContent=RC.name;
+const sheet=$('sheet');
+function openSheet(){if(location.hash!=='#setup')history.pushState(null,'','#setup');sheet.classList.add('open');$('bBack').focus()}
+function closeSheet(){if(location.hash==='#setup')history.back();sheet.classList.remove('open')}
+window.addEventListener('popstate',()=>{sheet.classList.toggle('open',location.hash==='#setup')});
+if(location.hash==='#setup')sheet.classList.add('open');
+$('bSet').addEventListener('click',openSheet);$('bRes').addEventListener('click',openSheet);$('bBack').addEventListener('click',closeSheet);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.contains('open'))closeSheet()});
+// swipe left on the top panel opens settings, swipe right on settings closes them
+const swipe=(el,dir,fn)=>{let x0=null,y0=0;el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY},{passive:true});
+  el.addEventListener('touchend',e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>70&&Math.abs(dy)<50&&Math.sign(dx)===dir)fn()},{passive:true})};
+swipe($('top'),-1,openSheet);swipe(sheet,1,closeSheet);
 ['t0','t1','pace','q'].forEach(id=>{$(id).value=S[id];$(id).addEventListener('change',()=>{S[id]=$(id).value;saveS();if(id==='t0'&&!D.base){replan();return}settingsChanged()})});
 $('bRe').addEventListener('click',()=>{const h=hereStart();if(!h){$('off').style.display='block';$('off').textContent=act.mode==='off'?'You are more than 3 km from the resort, so there is nothing to re-plan from yet. Use test mode in Settings to try it.':'No position yet. Allow location access, or turn on test mode in Settings and tap the map.';return}
   D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0;replan()});
@@ -694,7 +736,7 @@ function stopsUI(){$('stopsUI').innerHTML=STOPS.map(s=>{const c=S.stops[s.k];ret
 stopsUI();
 $('stopsUI').addEventListener('change',e=>{const el=e.target,k=el.dataset.s||el.dataset.st||el.dataset.sm;if(!k)return;if(el.dataset.s)S.stops[k].on=el.checked;if(el.dataset.st)S.stops[k].at=el.value;if(el.dataset.sm)S.stops[k].min=el.value;saveS();settingsChanged()});
 $('poiList').innerHTML=POIS.slice().sort((a,b)=>Math.max(b.drink,b.lunch)-Math.max(a.drink,a.lunch)).map(p=>`<li style="grid-template-columns:minmax(0,1fr) auto"><span class="t">${esc(p.name)} <span class="b l">${esc(NODES[p.node][0])}</span><span class="s">${esc(p.note)}</span></span><span class="d">${p.drink?'🍺 '+p.drink:''}${p.drink&&p.lunch?'<br>':''}${p.lunch?'🍽 '+p.lunch:''}</span></li>`).join('');
-$('bSim').addEventListener('click',e=>{sim=!sim;e.currentTarget.setAttribute('aria-pressed',sim);e.currentTarget.textContent=sim?'Test mode on: tap the map':'Test mode: tap map to move';gpsChip(sim?'ok':'',sim?'Test position':'GPS');if(sim)map&&map.getContainer().scrollIntoView({behavior:'smooth'})});
+$('bSim').addEventListener('click',e=>{sim=!sim;e.currentTarget.setAttribute('aria-pressed',sim);e.currentTarget.textContent=sim?'Test mode on: tap the map':'Test mode: tap map to move';gpsChip(sim?'ok':'',sim?'Test position':'GPS');if(sim)closeSheet()});
 $('bMe').addEventListener('click',()=>{if(map&&pos)map.setView(ll(pos.p),16)});
 $('bAll').addEventListener('click',fitAll);
 $('steps').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(!li)return;D.ci=+li.dataset.i;saveD();render()});

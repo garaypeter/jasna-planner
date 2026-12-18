@@ -87,7 +87,7 @@ describe('buttons', () => {
     assert.ok(first.poi.drink > 0);
     assert.match(c.msg(), new RegExp(first.poi.name));
     while (c.T.P.steps[c.T.D.ci].a.k !== 'stop') c.click('bDone');
-    assert.equal(c.$('bDone').textContent, 'Finished – continue');
+    assert.equal(c.$('bDone').textContent, '▶Finished');
     c.click('bDone');
     assert.equal(c.T.D.now, null);
     assert.ok(!c.stops().some(s => s.forced), 'forced stop gone after finishing it');
