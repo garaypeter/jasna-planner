@@ -51,7 +51,8 @@ def main():
     data = {"updated": now.strftime("%d.%m.%Y %H:%M"), "fetched": now.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "open": "08:30", "close": "16:00", "source": PAGES["lifts"], "lifts": dict(sorted(lifts.items())), "runs": runs}
     old = json.loads(OUT.read_text()) if OUT.exists() else {}
-    if {k: old.get(k) for k in ("lifts", "runs")} == {k: data[k] for k in ("lifts", "runs")} and old.get("updated", "")[:10] == data["updated"][:10]:
+    fresh = old.get("fetched") and (datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(old["fetched"].replace("Z", "+00:00"))).total_seconds() < 3600
+    if {k: old.get(k) for k in ("lifts", "runs")} == {k: data[k] for k in ("lifts", "runs")} and fresh:   # unchanged: refresh the time stamp hourly
         print("No change"); return
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n")
     print(f"Wrote {len(lifts)} lifts, {len(runs)} runs")
