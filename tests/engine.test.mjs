@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
-const { plan, NODES, LIFTS, RUNS, DESC, tm } = require('../engine.js');
+const { plan, NODES, LIFTS, RUNS, DESC, tm, hm } = require('../engine.js');
 
 const STATUS = JSON.parse(readFileSync(new URL('../status.json', import.meta.url)));
 const allOpen = () => ({ open: '08:30', close: '15:30', lifts: Object.fromEntries(LIFTS.map(l => [l.id, true])), runs: Object.fromEntries(RUNS.map(r => [r.id, true])) });
@@ -124,18 +124,28 @@ describe('specific situations', () => {
     const r = checkPlan(cfg({ end: tm('11:00') }), allOpen());
     assert.ok(r.finish <= tm('11:00') + 1);
   });
-  describe('Priority: Most km vs Balanced vs Fewer lifts', () => {
-    const stats = (area, lw) => {
-      const r = checkPlan(cfg({ start: area === 'N' ? 'BIE' : 'KRU', area, lw }), allOpen());
-      const d = r.steps.filter(s => s.a.k === 'ski');
-      return { distinct: r.uniq, total: r.tot, lift: r.liftMin, ratio: r.skiMin / r.liftMin, desc: d.reduce((a, s) => a + s.a.d.len, 0) / d.length };
-    };
-    for (const area of ['S', 'N', 'X']) test(`${area}: each setting does what it says`, () => {
-      const most = stats(area, 0.3), bal = stats(area, 0.8), few = stats(area, 2);
-      assert.ok(most.distinct > bal.distinct && bal.distinct > few.distinct, `distinct km: most ${most.distinct} > balanced ${bal.distinct} > fewer ${few.distinct}`);
-      assert.ok(most.distinct - few.distinct > 3000, 'the difference is substantial (3 km+)');
-      assert.ok(few.desc > most.desc && bal.desc >= most.desc, `average descent: fewer ${few.desc} > most ${most.desc}`);
-      assert.ok(few.lift <= most.lift && few.ratio >= most.ratio, `lift time: fewer ${few.lift} <= most ${most.lift}; ski/lift ratio ${few.ratio} >= ${most.ratio}`);
+  describe('Variety first, then repeats', () => {
+    const P = (area, extra = {}) => checkPlan(cfg({ start: area === 'N' ? 'BIE' : 'KRU', area, t0: tm('08:30'), ...extra }), allOpen());
+    for (const area of ['S', 'N', 'X']) for (const lw of [0.3, 0.8, 2]) test(`${area}, lift weight ${lw}: skis (almost) every run before repeating`, () => {
+      const r = P(area, { lw });
+      assert.ok(r.uniq >= 0.95 * r.availM, `covers ${r.uniq} of ${r.availM} m`);
+      const firstRep = r.steps.findIndex(s => s.ph === 'fav'), lastNew = r.steps.findLastIndex(s => s.ph === 'new');
+      assert.ok(firstRep === -1 || firstRep > lastNew, 'no exploring after the repeats have started');
+    });
+    for (const area of ['S', 'N']) test(`${area}: the top of the mountain comes in the morning, not the afternoon`, () => {
+      const r = P(area), top = Math.max(...r.steps.filter(s => s.a.k === 'ski').map(s => NODES[s.a.d.from][1]));
+      const first = r.steps.find(s => s.a.k === 'ski' && NODES[s.a.d.from][1] === top);
+      assert.ok(first.t < tm('10:00'), `first run from the top at ${hm(first.t)}`);
+    });
+    test('favourites fill the repeats', () => {
+      const r = P('S', { fav: ['33'] }), reps = r.steps.filter(s => s.ph === 'fav' && s.a.k === 'ski');
+      assert.ok(reps.length > 5, 'there are repeats');
+      const on = reps.filter(s => s.a.d.parts.some(p => p.id === '33')).length;
+      assert.ok(on / reps.length >= 0.45, `${on} of ${reps.length} repeats use run 33`); // the other half is the way back up to it
+    });
+    test('fewer lifts still means longer descents', () => {
+      const avg = lw => { const d = P('S', { lw }).steps.filter(s => s.a.k === 'ski'); return d.reduce((a, s) => a + s.a.d.len, 0) / d.length; };
+      assert.ok(avg(2) > avg(0.3));
     });
   });
   test('same input, same plan', () => {

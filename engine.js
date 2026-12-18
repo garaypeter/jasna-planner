@@ -101,17 +101,28 @@ function plan(cfg,st){
   for(const w of WALKS)add(w[0],{k:'walk',to:w[1],min:w[2]});
   const can=(a,t)=>a.k==='up'||a.k==='down'?(t>=open&&t+cfg.queue<=close):true;
   const memo=new Map();
-  function route(n0,t0){
+  // Morning: high runs first, while the snow is best and the upper mountain is quiet (fades out by 13:00).
+  const els=Object.values(NODES).map(x=>x[1]),eMin=Math.min(...els),eMax=Math.max(...els);
+  const hi=d=>(NODES[d.from][1]-eMin)/Math.max(1,eMax-eMin);
+  const morning=t=>Math.max(0,Math.min(1,(780-t)/210));
+  const altB=(d,t)=>1+(cfg.high??1.2)*hi(d)*morning(t);
+  // Crowds: valley lifts queue longest while people arrive (09:15-11:45); counted as extra minutes when choosing.
+  const lowLift=l=>(NODES[l.from][1]-eMin)<0.25*(eMax-eMin);
+  const crowd=(a,t)=>a.lift&&lowLift(a.l)&&t>=555&&t<=705?(cfg.crowd??4):0;
+  const fav=new Set(cfg.fav||[]);
+  function dij(n0,t0,goal){
     const arr={[n0]:t0},prev={},done=new Set();
     for(;;){let n=null,bt=Infinity;for(const k in arr)if(!done.has(k)&&arr[k]<bt){bt=arr[k];n=k}
-      if(n===null)return {t:Infinity,path:[]};
-      if(n===base){const path=[];let c=n;while(c!==n0){path.unshift(prev[c]);c=prev[c].from}return {t:bt,path}}
+      if(n===null||n===goal)return {arr,prev,hit:n};
       done.add(n);
       for(const a of E[n]||[]){if(!can(a,bt))continue;const nt=bt+a.min;if(arr[a.to]===undefined||nt<arr[a.to]){arr[a.to]=nt;prev[a.to]={a,from:n,t:bt}}}}
   }
+  const pathTo=(D0,n0,n)=>{const path=[];let c=n;while(c!==n0){path.unshift(D0.prev[c]);c=D0.prev[c].from}return path};
+  function route(n0,t0){const D0=dij(n0,t0,base);if(D0.hit!==base)return {t:Infinity,path:[]};return {t:D0.arr[base],path:pathTo(D0,n0,base)}}
   // rounded up to the next half minute, so a cached answer is never more optimistic than the real one
   const back=(n,t)=>{const h=Math.ceil(t*2),k=n+'|'+h;if(!memo.has(k))memo.set(k,route(n,h/2).t);return memo.get(k)};
-  function search(n0,t0,cov0,cnt0){
+  // mode 'new': only metres not skied yet count. mode 'fav': repeats, favourites first.
+  function search(n0,t0,cov0,cnt0,mode){
     let best=null;
     const rec=(n,t,seq,val,rep,lm,cov,cnt)=>{
       if(seq.length>=cfg.depth)return;
@@ -123,31 +134,47 @@ function plan(cfg,st){
         const nt=t+a.min;if(nt>end)continue;
         let v=val,r=rep,c=cov,k=cnt;
         if(a.k==='ski'){c=Object.assign({},cov);k=Object.assign({},cnt);
-          // long continuous descents are worth more under "few lifts" (up to +long for a 2 km+ descent)
-          const lb=1+PR.long*Math.min(1,a.d.len/2000);
-          // each further repeat of the same run is worth less, so variety wins over lapping one favourite
-          for(const p of a.d.parts){const o=c[p.id]||0,f=Math.max(o,p.f);v+=(f-o)*p.len*lb;r+=(p.f-(f-o))*p.len*lb*Math.pow(PR.decay,k[p.id]||0);c[p.id]=f;k[p.id]=(k[p.id]||0)+p.f}}
-        const s2=seq.concat([{a,t}]),lm2=lm+(a.lift||0);
-        if(a.k==='ski'&&back(a.to,nt)<=end){const value=v+PR.rep*r;const sc=value/((nt-t0)+PR.lw*lm2);if(value>0&&(!best||sc>best.sc))best={sc,seq:s2,cov:c,cnt:k,t:nt,n:a.to}}
+          const lb=1+PR.long*Math.min(1,a.d.len/2000),ab=altB(a.d,t);
+          for(const p of a.d.parts){const o=c[p.id]||0,f=Math.max(o,p.f);v+=(f-o)*p.len*lb*ab;
+            const w=fav.size?(fav.has(p.id)?1:0.15):Math.pow(PR.decay,k[p.id]||0);
+            r+=p.f*p.len*lb*w;c[p.id]=f;k[p.id]=(k[p.id]||0)+p.f}}
+        const s2=seq.concat([{a,t}]),lm2=lm+(a.lift||0)+crowd(a,t);
+        if(a.k==='ski'&&back(a.to,nt)<=end){const value=mode==='new'?v:r;const sc=value/((nt-t0)+PR.lw*lm2+(lm2-lm-(a.lift||0)));if(value>0&&(!best||sc>best.sc))best={sc,seq:s2,cov:c,cnt:k,t:nt,n:a.to}}
         rec(a.to,nt,s2,v,r,lm2,c,k);
       }
     };
     rec(n0,t0,[],0,0,0,cov0,cnt0);return best;
   }
+  // Nothing new within a few moves: travel to the best unskied descent further away.
+  function goFar(n0,t0,cov0,cnt0){
+    const D0=dij(n0,t0);let best=null;
+    for(const d of descs){const ta=D0.arr[d.from];if(ta===undefined)continue;const ski=E[d.from].find(a=>a.d===d);if(!ski||!can(ski,ta))continue;
+      const nt=ta+ski.min;if(nt>end||back(d.to,nt)>end)continue;
+      let nw=0;for(const p of d.parts)nw+=Math.max(0,p.f-(cov0[p.id]||0))*p.len;if(nw<50)continue;
+      const sc=nw*altB(d,ta)/(nt-t0);if(!best||sc>best.sc)best={sc,d,ski,ta,nt}}
+    if(!best)return null;
+    const seq=pathTo(D0,n0,best.d.from).map(p=>({a:p.a,t:p.t}));seq.push({a:best.ski,t:best.ta});
+    const c=Object.assign({},cov0),k=Object.assign({},cnt0);for(const p of best.d.parts){c[p.id]=Math.max(c[p.id]||0,p.f);k[p.id]=(k[p.id]||0)+p.f}
+    return {seq,cov:c,cnt:k,t:best.nt,n:best.d.to};
+  }
   let n=cfg.from||base,t=Math.max(cfg.t0,open),cov=Object.assign({},cfg.cov0||{});const seq=[];let cnt={};for(const id in cov)cnt[id]=cov[id];
-  for(let i=0;i<(cfg.routeOnly?0:300);i++){const b=search(n,t,cov,cnt);if(!b)break;seq.push(...b.seq);cov=b.cov;cnt=b.cnt;n=b.n;t=b.t}
+  let phase=cfg.phase||'new',switchAt=null;
+  for(let i=0;i<(cfg.routeOnly?0:300);i++){let b=null;
+    if(phase==='new'){b=search(n,t,cov,cnt,'new')||goFar(n,t,cov,cnt);if(!b){phase='fav';switchAt=t}}
+    if(phase==='fav')b=search(n,t,cov,cnt,'fav');
+    if(!b)break;for(const x of b.seq)x.ph=phase;seq.push(...b.seq);cov=b.cov;cnt=b.cnt;n=b.n;t=b.t}
   const r=route(n,t);if(r.t<Infinity)for(const p of r.path)seq.push({a:p.a,t:p.t});
   // replay for stats
   const c2=Object.assign({},cfg.cov0||{});let uniq=0,tot=0,liftMin=0,skiMin=0;
   const steps=seq.map(s=>{const a=s.a;let nw=0,all=0;
     if(a.k==='ski'){for(const p of a.d.parts){const o=c2[p.id]||0,f=Math.max(o,p.f);nw+=(f-o)*p.len;all+=p.f*p.len;c2[p.id]=f}uniq+=nw;tot+=all;skiMin+=a.min}
     if(a.lift)liftMin+=a.min;
-    return {t:s.t,end:s.t+a.min,a,nw,all,from:a.k==='down'?a.l.to:(a.k==='up'?a.l.from:(a.d?a.d.from:null))}});
+    return {t:s.t,end:s.t+a.min,a,nw,all,ph:s.ph||'home',from:a.k==='down'?a.l.to:(a.k==='up'?a.l.from:(a.d?a.d.from:null))}});
   const reach=new Set([cfg.from||base]),qq=[cfg.from||base];while(qq.length){const x=qq.shift();for(const a of E[x]||[])if(!reach.has(a.to)){reach.add(a.to);qq.push(a.to)}}
   const avail=new Set();for(const d of descs)if(reach.has(d.from))for(const p of d.parts)avail.add(p.id);
   const availM=[...avail].reduce((s,id)=>s+RUN[id].len,0);
   const covered=Object.keys(c2).filter(id=>c2[id]>=0.99);
-  return {E,steps,uniq,tot,liftMin,skiMin,start:Math.max(cfg.t0,open),finish:seq.length?steps[steps.length-1].end:null,home:r.t<Infinity,availM,avail:[...avail],cov:c2,base,ends:n};
+  return {E,steps,uniq,tot,liftMin,skiMin,start:Math.max(cfg.t0,open),finish:seq.length?steps[steps.length-1].end:null,home:r.t<Infinity,availM,avail:[...avail],cov:c2,base,ends:n,phase,switchAt};
 }
 /* ENGINE END */
 if(typeof module!=='undefined')module.exports={plan,useResort,RESORT_DATA,PROFILES,hm,tm,get NODES(){return NODES},get LIFTS(){return LIFTS},get RUNS(){return RUNS},get DESC(){return DESC},get WALKS(){return WALKS},get RESORT(){return RESORT}};
