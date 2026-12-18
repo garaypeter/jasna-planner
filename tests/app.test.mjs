@@ -19,7 +19,7 @@ describe('the day plan', () => {
     assert.ok(c.T.P.home, 'plan returns to the car');
     assert.ok(c.T.P.finish <= mins('15:45'), `back by ${c.T.hm(c.T.P.finish)}`);
     assert.equal(c.steps()[0].t, '09:30', 'starts at the set start time');
-    assert.match(c.$('nBig').innerHTML, /A5/);
+    assert.match(c.$('nBig').innerHTML, /^Take /, 'starts with a lift');
   });
   test('the same hut is not picked for both drinks when a good alternative exists', async () => {
     const c = await loadApp({});

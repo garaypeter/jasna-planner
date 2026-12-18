@@ -141,6 +141,7 @@ details.sec summary{cursor:pointer;font-weight:800;font-size:16px;min-height:40p
 .f select,.f input{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
 .favs{display:flex;flex-wrap:wrap;gap:6px}
 .favs button{min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px 0 6px;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.favs button i{font-style:normal;min-width:20px;height:20px;border-radius:10px;background:var(--band);color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
 .favs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1a1200;font-weight:700}
 ol li.phase{display:block;text-align:center;font-weight:700;font-size:14px;color:var(--mut);background:none;border:0;padding:12px 0 4px}
 .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
@@ -166,10 +167,16 @@ ol li.phase{display:block;text-align:center;font-weight:700;font-size:14px;color
 <div class="f"><label for="t0">First lift</label><input type="time" id="t0" value="09:30"></div>
 <div class="f"><label for="t1">Back at the car by</label><input type="time" id="t1" value="15:45"></div>
 <div class="f"><label for="pace">My pace</label><select id="pace"><option value="15">Relaxed</option><option value="22" selected>Steady</option><option value="30">Fast</option></select></div>
+<div class="f"><label for="warm">Warm-up</label><select id="warm"><option value="0">None</option><option value="20">20 min on blue runs</option><option value="30" selected>30 min on blue runs</option><option value="45">45 min on blue runs</option></select></div>
 <div class="f"><label for="q">Lift queues</label><select id="q"><option value="1">Short (1 min)</option><option value="3" selected>Normal (3 min)</option><option value="6">Busy (6 min)</option></select></div>
 <div class="f"><label>Priority</label><div class="seg" id="sLw"><button data-v="0.3">Most km</button><button data-v="0.8">Balanced</button><button data-v="2">Fewer lifts</button></div><p class="note" style="margin:6px 0 0">The plan always skis every open run once first, starting high up while the snow is fresh, and keeps away from the valley lifts at the morning rush. Priority decides how it gets around: Most km ignores lift time; Fewer lifts prefers long continuous descents and the least time on lifts.</p></div>
 </div>
 <p class="note">Changing a setting re-plans from your current spot.</p>
+</section>
+<section class="sec"><h3>Start the day with</h3>
+<p class="note" style="margin-top:0">Runs to ski first, in the order you tap them. The plan takes the easiest way to each, skips any that are closed, then carries on as normal.</p>
+<div id="firstUI" class="favs"></div>
+<div class="row" style="margin-top:8px"><button class="btn g" id="firstClr">Clear the order</button></div>
 </section>
 <section class="sec"><h3>Favourite runs to repeat</h3>
 <p class="note" style="margin-top:0">Once you have skied everything, the rest of the day is laps of these. Tap to pick. With none picked, it repeats the best long runs.</p>
@@ -221,9 +228,16 @@ const RCFG={
     note:'Each stop goes to the best-rated place that fits the route (rating first, travel time second). Kaiserschmarrn isn\'t on any Jasná menu I could check; the Slovak cousin is trhanec or palacinky (pancakes), worth asking for at Kamenná chata or Von Roll.'},
   stuhleck:{name:'Stuhleck',source:'stuhleck.at',status:'status-stuhleck.json',geo:'geo-stuhleck.json',center:[47.588,15.768],parks:[['B_BOT','P4 Promibahn'],['A_BOT','P1 Stuhleckbahn'],['E_BOT','P2 Sonnenlift']],area:'X',areas:false,
     note:'Lunch goes to the traditional served huts, the kind with Kaiserschmarrn and Frittatensuppe on the menu (marked 🥞 in Huts and bars); burger and snack places come last. None of the huts publishes its menu, so ask. Drinks go to the best-rated terrace that fits the route.'}};
+const UQ=new URLSearchParams(location.search);if(UQ.get('resort')&&RCFG[UQ.get('resort')])store.set('jp.resort',UQ.get('resort'));
 const RES=RCFG[store.get('jp.resort','jasna')]?store.get('jp.resort','jasna'):'jasna',RC=RCFG[RES];useResort(RES);
 const SKEY=RES==='jasna'?'jp.set':'jp.set.'+RES;
-let S=Object.assign({start:RC.parks[0][0],area:RC.area,lw:'0.8',t0:'09:30',t1:'15:45',pace:'22',q:'3',over:{lifts:{},runs:{}},fav:[]},store.get(SKEY,{}));
+let S=Object.assign({start:RC.parks[0][0],area:RC.area,lw:'0.8',t0:'09:30',t1:'15:45',pace:'22',q:'3',over:{lifts:{},runs:{}},fav:[],first:[],warm:'30'},store.get(SKEY,{}));
+// Preset link, e.g. ?resort=stuhleck&park=A_BOT&first=8,9,3a,3,11,10&open=3a: applied once, then removed from the address.
+if(UQ.has('first')||UQ.has('park')||UQ.has('open')){
+  if(UQ.has('first'))S.first=UQ.get('first').split(',').filter(id=>RUNS.some(r=>r.id===id));
+  if(UQ.get('park')&&RC.parks.some(p=>p[0]===UQ.get('park')))S.start=UQ.get('park');
+  if(UQ.get('open')){S.over=S.over||{lifts:{},runs:{}};for(const id of UQ.get('open').split(','))if(RUNS.some(r=>r.id===id))S.over.runs[id]=true}
+  store.set(SKEY,S);for(const k of ['resort','first','park','open'])UQ.delete(k);history.replaceState(null,'',location.pathname+(UQ.toString()?'?'+UQ:'')+location.hash)}
 if(!NODES[S.start])S.start=RC.parks[0][0];if(!RC.areas)S.area='X';
 const DK='jp.day.'+(RES==='jasna'?'':RES+'.')+today();
 let D=Object.assign({base:null,ci:0,buckets:{}},store.get(DK,{}));
@@ -302,7 +316,7 @@ D.done=D.done||{};D.now=D.now||null;
 
 /* ---------- planning ---------- */
 let P=null;
-const baseCfg=()=>({start:S.start,area:S.area,speed:+S.pace,queue:+S.q,lw:+S.lw,rep:0.05,depth:5,fav:S.fav||[]});
+const baseCfg=()=>({start:S.start,area:S.area,speed:+S.pace,queue:+S.q,lw:+S.lw,rep:0.05,depth:5,fav:S.fav||[],first:S.first||[],warm:+S.warm||0,dayStart:Math.max(tm(S.t0),tm(eff().open))});
 function covFrac(){const c={};for(const id in D.buckets){const v=D.buckets[id].filter(Boolean).length/20;if(v>0.1)c[id]=v>=0.85?1:v}return c}
 function travel(st,from,to,t){if(from===to)return 0;const r=plan(Object.assign(baseCfg(),{from,home:to,t0:t,end:t+600,routeOnly:true}),st);return r.home&&r.finish?r.finish-t:Infinity}
 const sidesOk=n=>{const sd=NODES[n][2];return sd==='X'||S.area==='X'||S.area===sd};
@@ -321,6 +335,8 @@ function buildDay(start){
   for(const s of STOPS){const c=S.stops[s.k];if(!c.on||D.done[s.k])continue;if(D.now&&D.now.type===s.type&&Math.abs(tm(c.at)-t)<100)continue;if(tm(c.at)+(s.type==='lunch'?90:60)<t)continue;q.push({k:s.k,type:s.type,at:tm(c.at),min:+c.min,label:s.label})}
   q.sort((a,b)=>(a.forced?-1:b.forced?1:a.at-b.at));
   const add=r=>{out.steps.push(...r.steps);out.uniq+=r.uniq;out.tot+=r.tot;out.liftMin+=r.liftMin;out.skiMin+=r.skiMin;cov=r.cov;if(r.finish)t=r.finish;for(const a of r.avail)if(!out.avail.includes(a))out.avail.push(a)};
+  // the skier's own opening runs come before any planned stop
+  if((S.first||[]).length&&!D.now){const r=plan(Object.assign({},c0,{from:cur,t0:t,end:tm(S.t1),cov0:cov,firstOnly:true}),st);if(r.steps.length){add(r);cur=r.ends}}
   for(const s of q){
     const ch=s.poi?{p:s.poi}:choosePoi(s.type,cur,t,st,used);if(!ch)continue;const poi=ch.p;
     const end=s.forced?t+travel(st,cur,poi.node,t)+1:Math.max(s.at,t+travel(st,cur,poi.node,t)+1);
@@ -582,9 +598,13 @@ function cols(){
   const row=(kind,x,label)=>`<label class="tg"><input type="checkbox" data-k="${kind}" data-id="${esc(x.id)}" ${st[kind][x.id]?'checked':''}>${kind==='runs'?badge(x.id):lb(x.id)}<span class="n">${esc(label)}</span>${x.id in S.over[kind]?'<em>changed</em>':''}</label>`;
   const nm=s=>RC.areas?(s==='S'?'South ':'North '):'';
   const side=s=>`<div><h3>${nm(s)}lifts</h3>${LIFTS.filter(l=>!l.hide&&NODES[l.from][2]===s).map(l=>row('lifts',l,l.name)).join('')}</div><div><h3>${nm(s)}runs</h3>${RUNS.filter(r=>!r.hide&&r.side===s).map(r=>row('runs',r,r.name+' · '+km(r.len)+' km')).join('')}</div>`;
-  $('cols').innerHTML=RC.areas?side('S')+side('N'):side('N');favUI();
+  $('cols').innerHTML=RC.areas?side('S')+side('N'):side('N');favUI();firstUI();
 }
 
+function firstUI(){const st=eff(),f=S.first||[];
+  $('firstUI').innerHTML=RUNS.filter(r=>!r.hide&&(st.runs[r.id]||f.includes(r.id))).map(r=>{const k=f.indexOf(r.id);return `<button data-first="${esc(r.id)}" aria-pressed="${k>=0}" title="${esc(r.name)}">${k>=0?`<i>${k+1}</i>`:''}${badge(r.id)}<span>${esc(r.name)}${st.runs[r.id]?'':' (closed)'}</span></button>`}).join('');$('firstClr').hidden=!f.length}
+$('firstUI').addEventListener('click',e=>{const b=e.target.closest('button[data-first]');if(!b)return;const id=b.dataset.first,f=(S.first||[]).slice(),k=f.indexOf(id);k>=0?f.splice(k,1):f.push(id);S.first=f;saveS();firstUI();settingsChanged()});
+$('firstClr').addEventListener('click',()=>{S.first=[];saveS();firstUI();settingsChanged()});
 function favUI(){const st=eff();const f=new Set(S.fav||[]);
   $('favUI').innerHTML=RUNS.filter(r=>!r.hide&&(st.runs[r.id]||f.has(r.id))).map(r=>`<button data-fav="${esc(r.id)}" aria-pressed="${f.has(r.id)}" title="${esc(r.name)}">${badge(r.id)}<span>${esc(r.name)}</span></button>`).join('')||'<p class="note">No runs open.</p>'}
 $('favUI').addEventListener('click',e=>{const b=e.target.closest('button[data-fav]');if(!b)return;const id=b.dataset.fav,f=new Set(S.fav||[]);f.has(id)?f.delete(id):f.add(id);S.fav=[...f];b.setAttribute('aria-pressed',f.has(id));saveS();settingsChanged()});
@@ -657,7 +677,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.con
 const swipe=(el,dir,fn)=>{let x0=null,y0=0;el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY},{passive:true});
   el.addEventListener('touchend',e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>70&&Math.abs(dy)<50&&Math.sign(dx)===dir)fn()},{passive:true})};
 swipe($('top'),-1,openSheet);swipe(sheet,1,closeSheet);
-['t0','t1','pace','q'].forEach(id=>{$(id).value=S[id];$(id).addEventListener('change',()=>{S[id]=$(id).value;saveS();if(id==='t0'&&!D.base){replan();return}settingsChanged()})});
+['t0','t1','pace','q','warm'].forEach(id=>{$(id).value=S[id];$(id).addEventListener('change',()=>{S[id]=$(id).value;saveS();if(id==='t0'&&!D.base){replan();return}settingsChanged()})});
 $('bRe').addEventListener('click',()=>{const h=hereStart();if(!h){$('off').style.display='block';$('off').textContent=act.mode==='off'?'You are more than 3 km from the resort, so there is nothing to re-plan from yet. Use test mode in Settings to try it.':'No position yet. Allow location access, or turn on test mode in Settings and tap the map.';return}
   D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0;replan()});
 $('bDone').addEventListener('click',()=>{if(!P||D.ci>=P.steps.length)return;const a=P.steps[D.ci].a;

@@ -42,6 +42,9 @@ jasna:{nodes:{CHO:['Chopok',2004,'X'],PRI:['Priehyba',1349,'N'],ROV:['Rovná ho�
 ],
  walks:[['BIE','GRA',3],['GRA','BIE',3],['OTU','GRA',4],['GRA','OTU',4]]},
 stuhleck:{
+// Where to be when: + prefers high runs, - prefers low runs. Calm, firm snow up top in the morning; at midday the
+// lower slopes; late afternoon back up, where the snow stays firm while the lower runs go soft.
+alt:[[0,1.2],[630,1.2],[690,-0.8],[810,-0.8],[870,1],[1440,1]],
  nodes:{A_BOT:['Stuhleckbahn valley station',779,'N'],A_MID:['Stuhleckbahn middle station',905,'N'],A_TOP:['Stuhleckbahn top / Friedrichhütte',1313,'N'],D_TOP:['Weißenelf top (w11)',1639,'N'],SCH:['Schwaigerhütte',1460,'N'],C_BOT:['Steinbachalm',1358,'N'],C_TOP:['Stuhleck summit',1774,'N'],B_BOT:['Promibahn valley station',871,'N'],B_TOP:['Promibahn top',1380,'N'],F_BOT:['Schieferwiese bottom',900,'N'],F_TOP:['Schieferwiese top',1064,'N'],E_BOT:['Sonnenlift bottom',905,'N'],E_TOP:['Sonnenlift top',1066,'N'],G_BOT:['Familienlift bottom',830,'N'],G_TOP:['Familienlift top',904,'N']},
  lifts:[
   ['A','Stuhleckbahn','A_BOT','A_TOP',2733,'c',10,{down:1}],
@@ -68,7 +71,10 @@ stuhleck:{
 }
 };
 let NODES,LIFTS,RUNS,RUN,DESC,WALKS,RESORT='jasna';
+let ALT;
 function useResort(id){const R=RESORT_DATA[id]||RESORT_DATA.jasna;RESORT=RESORT_DATA[id]?id:'jasna';NODES=R.nodes;
+  // Jasná: fresh snow up top in the morning, no preference after early afternoon
+  ALT=R.alt||[[0,1.2],[570,1.2],[780,0],[1440,0]];
   LIFTS=R.lifts.map(a=>Object.assign({id:a[0],name:a[1],from:a[2],to:a[3],len:a[4],k:a[5],ride:a[6]},a[7]||{}));
   RUNS=R.runs.map(a=>Object.assign({id:a[0],name:a[1],len:a[2],d:a[3],side:a[4]},a[5]||{}));
   RUN=Object.fromEntries(RUNS.map(r=>[r.id,r]));
@@ -104,8 +110,12 @@ function plan(cfg,st){
   // Morning: high runs first, while the snow is best and the upper mountain is quiet (fades out by 13:00).
   const els=Object.values(NODES).map(x=>x[1]),eMin=Math.min(...els),eMax=Math.max(...els);
   const hi=d=>(NODES[d.from][1]-eMin)/Math.max(1,eMax-eMin);
-  const morning=t=>Math.max(0,Math.min(1,(780-t)/210));
-  const altB=(d,t)=>1+(cfg.high??1.2)*hi(d)*morning(t);
+  // Warm-up: for the first cfg.warm minutes of the day, easy runs only count; no rush to the top yet.
+  const day0=cfg.dayStart??Math.max(cfg.t0,open),warmEnd=day0+(cfg.warm??0);
+  const warm=t=>t<warmEnd;
+  const altW=t=>{for(let i=1;i<ALT.length;i++)if(t<=ALT[i][0]){const [a,wa]=ALT[i-1],[b,wb]=ALT[i];return wa+(wb-wa)*(t-a)/((b-a)||1)}return ALT[ALT.length-1][1]};
+  const altB=(d,t)=>{if(warm(t))return 1;const w=altW(t)*(cfg.high??1);return w>=0?1+w*hi(d):1-w*(1-hi(d))};
+  const easyW=(id,t)=>!warm(t)||RUN[id].d==='e'?1:0.1;
   // Crowds: valley lifts queue longest while people arrive (09:15-11:45); counted as extra minutes when choosing.
   const lowLift=l=>(NODES[l.from][1]-eMin)<0.25*(eMax-eMin);
   const crowd=(a,t)=>a.lift&&lowLift(a.l)&&t>=555&&t<=705?(cfg.crowd??4):0;
@@ -135,9 +145,9 @@ function plan(cfg,st){
         let v=val,r=rep,c=cov,k=cnt;
         if(a.k==='ski'){c=Object.assign({},cov);k=Object.assign({},cnt);
           const lb=1+PR.long*Math.min(1,a.d.len/2000),ab=altB(a.d,t);
-          for(const p of a.d.parts){const o=c[p.id]||0,f=Math.max(o,p.f);v+=(f-o)*p.len*lb*ab;
+          for(const p of a.d.parts){const o=c[p.id]||0,f=Math.max(o,p.f);v+=(f-o)*p.len*lb*ab*easyW(p.id,t);
             const w=fav.size?(fav.has(p.id)?1:0.15):Math.pow(PR.decay,k[p.id]||0);
-            r+=p.f*p.len*lb*w;c[p.id]=f;k[p.id]=(k[p.id]||0)+p.f}}
+            r+=p.f*p.len*lb*w*ab;c[p.id]=f;k[p.id]=(k[p.id]||0)+p.f}}
         const s2=seq.concat([{a,t}]),lm2=lm+(a.lift||0)+crowd(a,t);
         if(a.k==='ski'&&back(a.to,nt)<=end){const value=mode==='new'?v:r;const sc=value/((nt-t0)+PR.lw*lm2+(lm2-lm-(a.lift||0)));if(value>0&&(!best||sc>best.sc))best={sc,seq:s2,cov:c,cnt:k,t:nt,n:a.to}}
         rec(a.to,nt,s2,v,r,lm2,c,k);
@@ -158,12 +168,31 @@ function plan(cfg,st){
     return {seq,cov:c,cnt:k,t:best.nt,n:best.d.to};
   }
   let n=cfg.from||base,t=Math.max(cfg.t0,open),cov=Object.assign({},cfg.cov0||{});const seq=[];let cnt={};for(const id in cov)cnt[id]=cov[id];
+  // The skier's own opening runs, in order: go and ski each one that is open and not skied yet.
+  const firstQ=(cfg.first||[]).filter(id=>descs.some(d=>d.parts.some(p=>p.id===id)));
+  function goFirst(n0,t0,cov0,cnt0){
+    while(firstQ.length&&(cov0[firstQ[0]]||0)>=0.9)firstQ.shift();
+    if(!firstQ.length)return null;const id=firstQ[0],D0=dij(n0,t0);let best=null;
+    for(const d of descs){const p=d.parts.find(x=>x.id===id);if(!p)continue;const ta=D0.arr[d.from];if(ta===undefined)continue;
+      const ski=E[d.from].find(a=>a.d===d);if(!ski||!can(ski,ta))continue;const nt=ta+ski.min;if(nt>end||back(d.to,nt)>end)continue;
+      // the most of the wanted run, then the next wanted runs on the way, then the quickest
+      const nx=firstQ.slice(1);const sc=p.f*1000+d.parts.filter(x=>nx.includes(x.id)).length*100-nt;if(!best||sc>best.sc)best={sc,d,ski,ta,nt}}
+    if(!best){firstQ.shift();return goFirst(n0,t0,cov0,cnt0)}
+    firstQ.shift();
+    const seq=pathTo(D0,n0,best.d.from).map(p=>({a:p.a,t:p.t}));seq.push({a:best.ski,t:best.ta});
+    const c=Object.assign({},cov0),k=Object.assign({},cnt0);for(const p of best.d.parts){c[p.id]=Math.max(c[p.id]||0,p.f);k[p.id]=(k[p.id]||0)+p.f}
+    return {seq,cov:c,cnt:k,t:best.nt,n:best.d.to};
+  }
   let phase=cfg.phase||'new',switchAt=null;
   for(let i=0;i<(cfg.routeOnly?0:300);i++){let b=null;
-    if(phase==='new'){b=search(n,t,cov,cnt,'new')||goFar(n,t,cov,cnt);if(!b){phase='fav';switchAt=t}}
-    if(phase==='fav')b=search(n,t,cov,cnt,'fav');
+    if(cfg.firstOnly){b=goFirst(n,t,cov,cnt);if(!b)break}
+    else if(phase==='new'){b=goFirst(n,t,cov,cnt)||search(n,t,cov,cnt,'new')||goFar(n,t,cov,cnt);if(!b){phase='fav';switchAt=t;
+      // out of time before the next stop is not the same as having skied everything
+      const R0=new Set([n]),Q0=[n];while(Q0.length){const x=Q0.shift();for(const e of E[x]||[])if(!R0.has(e.to)){R0.add(e.to);Q0.push(e.to)}}
+      if(descs.some(d=>R0.has(d.from)&&d.parts.reduce((m,p)=>m+Math.max(0,p.f-(cov[p.id]||0))*p.len,0)>=50))phase='fill'}}
+    if(phase==='fav'||phase==='fill')b=search(n,t,cov,cnt,'fav');
     if(!b)break;for(const x of b.seq)x.ph=phase;seq.push(...b.seq);cov=b.cov;cnt=b.cnt;n=b.n;t=b.t}
-  const r=route(n,t);if(r.t<Infinity)for(const p of r.path)seq.push({a:p.a,t:p.t});
+  const r=cfg.firstOnly?{t:back(n,t),path:[]}:route(n,t);if(r.t<Infinity)for(const p of r.path)seq.push({a:p.a,t:p.t});
   // replay for stats
   const c2=Object.assign({},cfg.cov0||{});let uniq=0,tot=0,liftMin=0,skiMin=0;
   const steps=seq.map(s=>{const a=s.a;let nw=0,all=0;

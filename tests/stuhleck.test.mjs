@@ -49,3 +49,18 @@ describe('Stuhleck in the app', () => {
     assert.match(a.$('vLast').textContent, /Take the Promibahn up to Promibahn top/);
   });
 });
+
+describe('Start the day with chosen runs', () => {
+  test('8, 9, 3a, 3, 11, 10 are skied in that order from P1, the warm-up part all on blue runs', () => {
+    E.useResort('stuhleck');
+    const s = JSON.parse(JSON.stringify(STATUS_STU)); s.runs['3a'] = true;
+    const r = E.plan({ start: 'A_BOT', area: 'X', speed: 22, queue: 3, lw: 0.8, depth: 5, t0: E.tm('09:00'), end: E.tm('15:45'), first: ['8', '9', '3a', '3', '11', '10'] }, statusFor(s));
+    const firstAt = id => r.steps.findIndex(x => x.a.k === 'ski' && x.a.d.parts.some(p => p.id === id));
+    const order = ['8', '9', '3a', '3', '11', '10'].map(firstAt);
+    assert.ok(order.every(i => i >= 0), 'all six are skied');
+    assert.deepEqual([...order].sort((a, b) => a - b), order, `in order: ${order}`);
+    const before3 = r.steps.slice(0, firstAt('3')).filter(x => x.a.k === 'ski').flatMap(x => x.a.d.parts.map(p => p.id));
+    assert.ok(before3.every(id => E.RUNS.find(x => x.id === id).d === 'e'), `only blue runs before 3: ${before3}`);
+    assert.ok(r.home, 'still back at the car');
+  });
+});
