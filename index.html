@@ -346,7 +346,7 @@ const RCFG={
   jasna:{name:'Jasná',source:'jasna.sk',status:'status.json',geo:'geo.json',center:[48.935,19.59],parks:[['KRU','Krupová (S)'],['BIE','Biela Púť (N)']],area:'S',areas:true,
     note:'Each stop goes to the best-rated place that fits the route (rating first, travel time second). Kaiserschmarrn isn\'t on any Jasná menu I could check; the Slovak cousin is trhanec or palacinky (pancakes), worth asking for at Kamenná chata or Von Roll.'},
   stuhleck:{name:'Stuhleck',source:'stuhleck.at',status:'status-stuhleck.json',geo:'geo-stuhleck.json',center:[47.588,15.768],parks:[['B_BOT','P4 Promibahn'],['A_BOT','P1 Stuhleckbahn'],['E_BOT','P2 Sonnenlift']],area:'X',areas:false,
-    note:'Each stop goes to the best-rated place that fits the route (rating first, travel time second). Austrian huts usually serve Kaiserschmarrn, but I couldn\'t check the menus here, so ask at the hut.'}};
+    note:'Lunch goes to the traditional served huts, the kind with Kaiserschmarrn and Frittatensuppe on the menu (marked 🥞 in Huts and bars); burger and snack places come last. None of the huts publishes its menu, so ask. Drinks go to the best-rated terrace that fits the route.'}};
 const RES=RCFG[store.get('jp.resort','jasna')]?store.get('jp.resort','jasna'):'jasna',RC=RCFG[RES];useResort(RES);
 const SKEY=RES==='jasna'?'jp.set':'jp.set.'+RES;
 let S=Object.assign({start:RC.parks[0][0],area:RC.area,lw:'0.8',t0:'09:30',t1:'15:45',pace:'22',q:'3',over:{lifts:{},runs:{}}},store.get(SKEY,{}));
@@ -406,17 +406,18 @@ const POIS_J=[
  {id:'fis',out:1,name:'FIS bar Záhradky',node:'ZAH',walk:0,drink:6,lunch:0,note:'Quick drinks and panini between runs at Záhradky.'}
 ];
 const POIS_S=[
- {id:'agh',out:1,name:'Alois-Günther-Haus',node:'C_TOP',walk:3,drink:8.5,lunch:9,note:'Alpine-club hut on the summit (1,782 m) by the Steinbachalmbahn top station: home cooking and the widest panorama on the mountain.'},
- {id:'stb',out:1,name:'Steinbachalm Sennerhütte',node:'C_BOT',walk:3,drink:8.5,lunch:8.5,note:'Rustic alm hut by the Steinbachalmbahn valley station, at the bottom of the Alm- and Ganzeben-Abfahrt.'},
- {id:'sch',out:1,name:'Schwaigerhütte',node:'SCH',walk:1,drink:8.5,lunch:8,note:'Hut right on the Stuhleck-Abfahrt: oven potatoes, XXL burgers, homemade pastries and soups.'},
- {id:'fri',out:1,name:'Friedrichhütte',node:'A_TOP',walk:1,drink:8,lunch:8.5,note:'Hut at the Stuhleckbahn and Weißenelfbahn station: homemade strudel and Käsespätzle.'},
- {id:'w11',out:1,name:'w11 PanoramaRestaurant',node:'D_TOP',walk:1,drink:8,lunch:7.5,note:'Large panorama restaurant at the Weißenelfbahn top station (1,643 m).'},
+ // Lunch ratings here are about one thing: a proper Austrian hut menu (Kaiserschmarrn, Frittatensuppe). Menus aren't published, so ks = "traditional hut kitchen", not a confirmed dish.
+ {id:'agh',out:1,ks:1,name:'Alois-Günther-Haus',node:'C_TOP',walk:3,drink:8.5,lunch:9.5,note:'Alpine-club hut on the summit (1,782 m), known for its traditional hut cooking; widest panorama on the mountain. Winter: open Wednesday to Sunday.'},
+ {id:'stb',out:1,ks:1,name:'Steinbachalm Sennerhütte',node:'C_BOT',walk:3,drink:8.5,lunch:9,note:'Rustic alm hut by the Steinbachalmbahn valley station, at the bottom of the Alm- and Ganzeben-Abfahrt.'},
+ {id:'sch',out:1,ks:1,name:'Schwaigerhütte',node:'SCH',walk:1,drink:8.5,lunch:8.5,note:'Old family-run hut right on the Stuhleck-Abfahrt, traditional Austrian dishes and homemade cakes; terrace.'},
+ {id:'fri',out:1,ks:1,name:'Friedrichhütte',node:'A_TOP',walk:1,drink:8,lunch:8,note:'Self-service mountain inn with home cooking at the Stuhleckbahn and Weißenelfbahn station.'},
+ {id:'eic',ks:1,name:'Gasthaus Eichtbauer',node:'E_BOT',walk:4,drink:6.5,lunch:7,note:'Traditional inn on the piste near the Sonnenlift; indoor.'},
+ {id:'w11',out:1,name:'w11 PanoramaRestaurant',node:'D_TOP',walk:1,drink:8,lunch:6.5,note:'Large panorama restaurant at the Weißenelfbahn top station (1,643 m); good for a drink with a view.'},
  {id:'igl',out:1,name:'Iglu après-ski bar',node:'E_BOT',walk:4,drink:8,lunch:0,note:'Après bar at Gasthaus Eichtbauer, by the piste near the Sonnenlift.'},
  {id:'son',out:1,name:'Sonnenalm',node:'E_BOT',walk:1,drink:7,lunch:6.5,note:'Restaurant at the bottom of the Sonnenlift.'},
- {id:'eic',name:'Gasthaus Eichtbauer',node:'E_BOT',walk:4,drink:6.5,lunch:7,note:'Traditional inn on the piste near the Sonnenlift; indoor.'},
- {id:'hor',name:'Horvath Schnitzelhaus',node:'F_BOT',walk:2,drink:6.5,lunch:7,note:'Big schnitzel house at the bottom of the Schieferwiese; indoor.'},
- {id:'tom',out:1,name:'Toms Hütte',node:'A_BOT',walk:3,drink:7,lunch:6.5,note:'Après hut near the Stuhleckbahn valley station and car park P1.'},
- {id:'kal',out:1,name:'Kaltenbachimbiss',node:'B_BOT',walk:1,drink:6,lunch:5.5,note:'Snack bar at the Promibahn valley station, by car park P4.'}
+ {id:'hor',name:'Horvath Schnitzelhaus',node:'F_BOT',walk:2,drink:6.5,lunch:6.5,note:'Big schnitzel house at the bottom of the Schieferwiese; indoor.'},
+ {id:'tom',out:1,name:'Toms Hütte',node:'A_BOT',walk:3,drink:7,lunch:5.5,note:'Après hut near the Stuhleckbahn valley station and car park P1.'},
+ {id:'kal',out:1,name:'Kaltenbachimbiss',node:'B_BOT',walk:1,drink:6,lunch:5,note:'Snack bar at the Promibahn valley station, by car park P4.'}
 ];
 const POIS=RES==='stuhleck'?POIS_S:POIS_J;
 const POI=Object.fromEntries(POIS.map(p=>[p.id,p]));
@@ -735,7 +736,7 @@ $('bNew').addEventListener('click',()=>{D={base:null,ci:0,buckets:{},done:{},now
 function stopsUI(){$('stopsUI').innerHTML=STOPS.map(s=>{const c=S.stops[s.k];return `<div class="tg" style="flex-wrap:wrap"><input type="checkbox" data-s="${s.k}" ${c.on?'checked':''} aria-label="${s.label}"><span class="n" style="min-width:8em">${s.label}</span><input type="time" data-st="${s.k}" value="${c.at}" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 8px"><select data-sm="${s.k}" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg)">${[20,30,40,45,60,75,90].map(m=>`<option ${+c.min===m?'selected':''} value="${m}">${m} min</option>`).join('')}</select></div>`}).join('')}
 stopsUI();
 $('stopsUI').addEventListener('change',e=>{const el=e.target,k=el.dataset.s||el.dataset.st||el.dataset.sm;if(!k)return;if(el.dataset.s)S.stops[k].on=el.checked;if(el.dataset.st)S.stops[k].at=el.value;if(el.dataset.sm)S.stops[k].min=el.value;saveS();settingsChanged()});
-$('poiList').innerHTML=POIS.slice().sort((a,b)=>Math.max(b.drink,b.lunch)-Math.max(a.drink,a.lunch)).map(p=>`<li style="grid-template-columns:minmax(0,1fr) auto"><span class="t">${esc(p.name)} <span class="b l">${esc(NODES[p.node][0])}</span><span class="s">${esc(p.note)}</span></span><span class="d">${p.drink?'🍺 '+p.drink:''}${p.drink&&p.lunch?'<br>':''}${p.lunch?'🍽 '+p.lunch:''}</span></li>`).join('');
+$('poiList').innerHTML=POIS.slice().sort((a,b)=>Math.max(b.drink,b.lunch)-Math.max(a.drink,a.lunch)).map(p=>`<li style="grid-template-columns:minmax(0,1fr) auto"><span class="t">${esc(p.name)}${p.ks?' 🥞':''} <span class="b l">${esc(NODES[p.node][0])}</span><span class="s">${esc(p.note)}</span></span><span class="d">${p.drink?'🍺 '+p.drink:''}${p.drink&&p.lunch?'<br>':''}${p.lunch?'🍽 '+p.lunch:''}</span></li>`).join('');
 $('bSim').addEventListener('click',e=>{sim=!sim;e.currentTarget.setAttribute('aria-pressed',sim);e.currentTarget.textContent=sim?'Test mode on: tap the map':'Test mode: tap map to move';gpsChip(sim?'ok':'',sim?'Test position':'GPS');if(sim)closeSheet()});
 $('bMe').addEventListener('click',()=>{if(map&&pos)map.setView(ll(pos.p),16)});
 $('bAll').addEventListener('click',fitAll);
