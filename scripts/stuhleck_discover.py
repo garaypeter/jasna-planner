@@ -47,6 +47,7 @@ def catalogue():
     return out
 
 if __name__ == "__main__":
+    (ROOT / "data").mkdir(exist_ok=True)
     d = osm()
     if d:
         (ROOT / "data" / "stuhleck-osm.json").write_text(json.dumps(d, ensure_ascii=False))
