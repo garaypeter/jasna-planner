@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Jasná run planner</title>
-<meta name="description" content="Live ski-day planner for Jasná Nízke Tatry with GPS: shows where you are on Mt Chopok and which lift or run to take next.">
+<title>Ski Assist</title>
+<meta name="description" content="Ski Assist: live ski-day planner with GPS and voice guidance for Jasná (Slovakia) and Stuhleck (Austria): where you are, which lift or run is next, and where to stop for a drink.">
 <meta name="theme-color" content="#0b2a5b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Jasná">
+<meta name="apple-mobile-web-app-title" content="Ski Assist">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -36,7 +36,8 @@ h2{font-size:20px;font-weight:800;margin:0}
 <style>
 .top{background:var(--band);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 0 14px}
 .bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.bar h1{font-size:20px;font-weight:800;margin:0;flex:1}
+.bar h1{font-size:20px;font-weight:800;margin:0}
+.seg.rs{flex:1;max-width:220px;display:flex;background:#ffffff1a;border-radius:10px;padding:3px;gap:3px}.seg.rs button{flex:1;min-height:34px;border:0;border-radius:8px;background:none;color:#dce6fa;font:600 13px Montserrat,sans-serif;cursor:pointer}.seg.rs button[aria-pressed=true]{background:#fff;color:#0b2a5b}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;background:#ffffff1a;border-radius:14px;padding:5px 10px}
 .chip i{width:8px;height:8px;border-radius:50%;background:#f5b400}.chip.ok i{background:#3ddc84}.chip.bad i{background:#ff5c5c}
 .now{margin-top:12px}
@@ -53,7 +54,7 @@ button.chip[aria-pressed=true]{background:#3ddc84;color:#06301a}
 #off{display:none;margin-top:10px;background:#ffb70326;border-radius:10px;padding:10px 12px;font-size:14px}
 </style>
 <header class="top"><div class="wrap">
-<div class="bar"><h1>Jasná</h1><span class="chip" id="cStat"><i></i><span>Status…</span></span><span class="chip" id="cGps"><i></i><span>GPS off</span></span><button class="chip vbtn" id="bVoice" aria-pressed="false">🔇 Voice off</button></div>
+<div class="bar"><h1>Ski Assist</h1><div class="seg rs" id="sRes" role="group" aria-label="Resort"><button data-v="jasna">Jasná</button><button data-v="stuhleck">Stuhleck</button></div><span class="chip" id="cStat"><i></i><span>Status…</span></span><span class="chip" id="cGps"><i></i><span>GPS off</span></span><button class="chip vbtn" id="bVoice" aria-pressed="false">🔇 Voice off</button></div>
 <div class="now" id="now">
 <small id="nLbl">Next</small>
 <div class="big" id="nBig">Loading plan…</div>
@@ -74,7 +75,7 @@ button.chip[aria-pressed=true]{background:#3ddc84;color:#06301a}
 #where{position:absolute;left:10px;top:10px;z-index:500;background:var(--card);color:var(--ink);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700;box-shadow:0 2px 8px #0003;max-width:70%}
 .leaflet-container{font-family:inherit}
 </style>
-<div class="mapw"><div id="map" role="application" aria-label="Map of Jasná with your position"></div>
+<div class="mapw"><div id="map" role="application" aria-label="Piste map with your position"></div>
 <div id="where">Locating…</div>
 <div class="mapbtn"><button id="bMe" aria-label="Centre on me">◎</button><button id="bAll" aria-label="Show whole resort">⤢</button></div></div>
 
@@ -117,8 +118,8 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:800;font-size:18px;mi
 
 <details id="dSet" open><summary>Settings</summary>
 <div class="grid">
-<div class="f"><label>I park at</label><div class="seg" id="sStart"><button data-v="KRU">Krupová (S)</button><button data-v="BIE">Biela Púť (N)</button></div></div>
-<div class="f"><label>I ski on</label><div class="seg" id="sArea"><button data-v="S">South</button><button data-v="N">North</button><button data-v="X">Both</button></div></div>
+<div class="f"><label>I park at</label><div class="seg" id="sStart"></div></div>
+<div class="f" id="fArea"><label>I ski on</label><div class="seg" id="sArea"><button data-v="S">South</button><button data-v="N">North</button><button data-v="X">Both</button></div></div>
 <div class="f"><label for="t0">First lift</label><input type="time" id="t0" value="09:30"></div>
 <div class="f"><label for="t1">Back at the car by</label><input type="time" id="t1" value="15:45"></div>
 <div class="f"><label for="pace">My pace</label><select id="pace"><option value="15">Relaxed</option><option value="22" selected>Steady</option><option value="30">Fast</option></select></div>
@@ -127,7 +128,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:800;font-size:18px;mi
 </div>
 <h3 style="margin:16px 0 4px;font-size:16px">Food and drink stops</h3>
 <div id="stopsUI"></div>
-<p class="note">Each stop goes to the best-rated place that fits the route (rating first, travel time second). Kaiserschmarrn isn't on any Jasná menu I could check; the Slovak cousin is <i>trhanec</i> or <i>palacinky</i> (pancakes), worth asking for at Kamenná chata or Von Roll.</p>
+<p class="note" id="stopNote"></p>
 <div class="row"><button class="btn g" id="bNew">Start the day over from the car park</button><button class="btn g" id="bSim" aria-pressed="false">Test mode: tap map to move</button></div>
 <p class="note">Changing a setting re-plans from your current spot. Test mode lets you try the app at home: tap anywhere on the map to pretend you are there.</p>
 </details>
@@ -138,15 +139,18 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:800;font-size:18px;mi
 <button class="btn g" id="reset">Reset to official status</button>
 <div class="cols" id="cols"></div>
 </details>
-<p class="note" style="margin-top:18px">Times are estimates from lift lengths, your pace and the queue setting. Status comes from jasna.sk every 15 minutes; always obey closures and signs on the mountain. Map data © OpenStreetMap contributors, pistes © OpenSnowMap.</p>
+<p class="note" style="margin-top:18px">Times are estimates from lift lengths, your pace and the queue setting. Lift and run status comes from the resort's own website every 15 minutes; always obey closures and signs on the mountain. Map data © OpenStreetMap contributors, pistes © OpenSnowMap.</p>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
 /* ENGINE START */
-const NODES={CHO:['Chopok',2004,'X'],PRI:['Priehyba',1349,'N'],ROV:['Rovná hoľa',1491,'N'],KON:['Konský grúň',1843,'N'],LUK:['Luková',1670,'N'],KOL:['Koliesko',1220,'N'],BIE:['Biela Púť',1117,'N'],GRA:['Grand / Happy End',1111,'N'],BRH:['Brhliská',1422,'N'],OTU:['Otupné',1159,'N'],ZAH:['Záhradky',1028,'N'],LUC:['Lúčky',943,'N'],VYH:['Vyhliadka',1287,'N'],C1T:['C1 top',1531,'N'],C2T:['Zrkadlo',1302,'N'],KOS:['Kosodrevina',1488,'S'],PDE:['Predné Dereše',1646,'S'],SRD:['Srdiečko',1213,'S'],KRU:['Krupová',1084,'S'],LCK:['Lúčka',1391,'S'],ZDE:['Zadné Dereše',1470,'S'],DER:['Dereše',1970,'S']};
-const LIFTS=[
+// Resort data. Nodes: [name, elevation m, side]. Lifts: [id, name, from, to, length m, kind g/f/c/s, ride min, {sid: status code if shared, down: can ride down, hide}].
+// Runs: [id, name, length m, difficulty e/m/d, side, {sid}]. Descents: [from, to, 'run run*fraction ...'].
+const RESORT_DATA={
+jasna:{nodes:{CHO:['Chopok',2004,'X'],PRI:['Priehyba',1349,'N'],ROV:['Rovná hoľa',1491,'N'],KON:['Konský grúň',1843,'N'],LUK:['Luková',1670,'N'],KOL:['Koliesko',1220,'N'],BIE:['Biela Púť',1117,'N'],GRA:['Grand / Happy End',1111,'N'],BRH:['Brhliská',1422,'N'],OTU:['Otupné',1159,'N'],ZAH:['Záhradky',1028,'N'],LUC:['Lúčky',943,'N'],VYH:['Vyhliadka',1287,'N'],C1T:['C1 top',1531,'N'],C2T:['Zrkadlo',1302,'N'],KOS:['Kosodrevina',1488,'S'],PDE:['Predné Dereše',1646,'S'],SRD:['Srdiečko',1213,'S'],KRU:['Krupová',1084,'S'],LCK:['Lúčka',1391,'S'],ZDE:['Zadné Dereše',1470,'S'],DER:['Dereše',1970,'S']},
+ lifts:[
 ['A1','Priehyba – Chopok','PRI','CHO',2130,'g',6],
 ['A2','Kosodrevina – Chopok','KOS','CHO',1433,'g',4],
 ['A3','Grand – Brhliská','GRA','BRH',1960,'g',5.5],
@@ -166,13 +170,12 @@ const LIFTS=[
 ['C4','Krupová – Srdiečko','KRU','SRD',490,'s',3],
 ['C5','Kosodrevina – Lúčka','LCK','KOS',450,'s',3],
 ['C6','Zadné Dereše','ZDE','DER',1550,'s',8.5]
-].map(a=>({id:a[0],name:a[1],from:a[2],to:a[3],len:a[4],k:a[5],ride:a[6]}));
-const RUNS=[
+],
+ runs:[
 ['1','Petra Vlhová',2070,'m','N'],['1a','Vrcholová Chopok – Luková',1300,'m','N'],['1b','Vrcholová Chopok – Západ',500,'m','N'],['2','Ploštínska',1150,'m','N'],['2a','Májová Rovná hoľa – Priehyba',1115,'e','N'],['2b','Májová Priehyba – Koliesko',900,'e','N'],['5','Turistická Rovná hoľa – Záhradky',3800,'e','N'],['5a','Turistická Luková – Rovná hoľa',1300,'e','N'],['5b','Turistická Konský grúň – Luková',940,'e','N'],['6','Slalomák',1380,'d','N'],['7','Majstrovská',900,'d','N'],['7a','Otupné',890,'e','N'],['7b','Lutonského',1200,'e','N'],['8','Von Roll',960,'m','N'],['10','Chaletová',2700,'e','N'],['10a','Vrbická',850,'e','N'],['10b','Padák',570,'m','N'],['11','FIS Rovná hoľa – Záhradky',2400,'m','N'],['11a','FIS Konský grúň – Rovná hoľa',1540,'d','N'],['11b','Habarka',350,'e','N'],['12','Jelení grúň',1960,'m','N'],['12a','Zalomená',850,'e','N'],['13','Biela Púť',990,'e','N'],['13a','Happy End',200,'e','N'],['14','Lúčky',1000,'e','N'],['15','Rodinná',2000,'e','N'],
 ['31','Slnečná',450,'m','S'],['31a','Tréningová',720,'m','S'],['31b','Obzor',900,'d','S'],['32','Vyhliadková',1840,'d','S'],['33','Zjazdárska Predné Dereše – Krupová',2670,'m','S'],['33a','Zjazdárska Chopok – Predné Dereše',1820,'d','S'],['34','Panoráma Srdiečko – Krupová',1400,'e','S'],['34a','Panoráma Kosodrevina – Srdiečko',1200,'e','S'],['34b','Panoráma Predné Dereše – Kosodrevina',1200,'e','S'],['34c','Panoráma Chopok – Predné Dereše',3300,'e','S'],['35','Derešská',1100,'m','S'],['35a','Zadné Dereše',950,'m','S'],['36','Krupová',520,'m','S'],['36a','Hotelová',900,'e','S']
-].map(a=>({id:a[0],name:a[1],len:a[2],d:a[3],side:a[4]}));
-const RUN=Object.fromEntries(RUNS.map(r=>[r.id,r]));
-const DESC=[
+],
+ desc:[
 ['CHO','LUK','1a'],['CHO','KON','1b'],['KON','LUK','5b'],['KON','ROV','11a'],
 ['LUK','KOL','1'],['LUK','ROV','5a'],['LUK','KOL','7'],['LUK','OTU','15'],['LUK','OTU','8 15*0.4'],['C1T','KOL','1*0.5'],
 ['ROV','ZAH','5'],['ROV','ZAH','11'],['ROV','PRI','2a'],['ROV','VYH','5*0.55'],['VYH','ZAH','11b 5*0.4'],['ZAH','LUC','14'],
@@ -183,8 +186,42 @@ const DESC=[
 ['DER','KOS','35 34b*0.2'],['DER','ZDE','35a'],['ZDE','KRU','33*0.6'],
 ['PDE','KOS','34b'],['PDE','KRU','33'],['KOS','SRD','34a'],['KOS','SRD','31 34a*0.4'],['KOS','LCK','31'],['LCK','SRD','31b'],['KOS','KRU','34a*0.6 31a'],
 ['SRD','KRU','34'],['SRD','KRU','36'],['SRD','KRU','36a']
-].map(([from,to,s])=>{const parts=s.split(' ').map(x=>{const [id,f]=x.split('*');return {id,f:f?+f:1,len:RUN[id].len}});return {from,to,parts,len:parts.reduce((a,p)=>a+p.f*p.len,0)}});
-const WALKS=[['BIE','GRA',3],['GRA','BIE',3],['OTU','GRA',4],['GRA','OTU',4]];
+],
+ walks:[['BIE','GRA',3],['GRA','BIE',3],['OTU','GRA',4],['GRA','OTU',4]]},
+stuhleck:{
+ nodes:{A_BOT:['Stuhleckbahn valley station',779,'N'],A_MID:['Stuhleckbahn middle station',905,'N'],A_TOP:['Stuhleckbahn top / Friedrichhütte',1313,'N'],D_TOP:['Weißenelf top (w11)',1639,'N'],SCH:['Schwaigerhütte',1460,'N'],C_BOT:['Steinbachalm',1358,'N'],C_TOP:['Stuhleck summit',1774,'N'],B_BOT:['Promibahn valley station',871,'N'],B_TOP:['Promibahn top',1380,'N'],F_BOT:['Schieferwiese bottom',900,'N'],F_TOP:['Schieferwiese top',1064,'N'],E_BOT:['Sonnenlift bottom',905,'N'],E_TOP:['Sonnenlift top',1066,'N'],G_BOT:['Familienlift bottom',830,'N'],G_TOP:['Familienlift top',904,'N']},
+ lifts:[
+  ['A','Stuhleckbahn','A_BOT','A_TOP',2733,'c',10,{down:1}],
+  ['A·M','Stuhleckbahn from the middle station','A_MID','A_TOP',2000,'c',7.5,{sid:'A',down:1,hide:1}],
+  ['A·V','Stuhleckbahn valley – middle station','A_BOT','A_MID',730,'c',2.5,{sid:'A',down:1,hide:1}],
+  ['B','Promibahn','B_BOT','B_TOP',1721,'c',6.5],
+  ['C','Steinbachalmbahn','C_BOT','C_TOP',1393,'c',5],
+  ['D','Weißenelfbahn','A_TOP','D_TOP',1811,'c',6],
+  ['E','Sonnenlift','E_BOT','E_TOP',603,'s',3.5],
+  ['F','Schieferwiese I+II','F_BOT','F_TOP',639,'s',3.5],
+  ['G','Familienlift','G_BOT','G_TOP',397,'s',2.5]],
+ runs:[['1','Stuhleck-Abfahrt (w11 – Schwaigerhütte)',800,'e','N'],['1·L','Stuhleck-Abfahrt (Schwaigerhütte – Friedrichhütte)',1350,'e','N',{sid:'1',hide:1}],['1·B','Stuhleck-Abfahrt (link from Promibahn)',700,'e','N',{sid:'1',hide:1}],
+  ['1a','Familienabfahrt',2050,'e','N'],['1b','Stuhleck-Abfahrt-Standard',800,'e','N'],['1bR','Stuhleck-Abfahrt-Standard (red section)',1350,'m','N'],['1c','Skiweg-Rodelbahn',5000,'e','N'],
+  ['2','Schieferwiese',800,'e','N'],['3','FIS-Abfahrt-Kaltenbach',2350,'m','N'],['3a','Promi-Abfahrt',1550,'e','N'],['3b','Promi-Skiweg',950,'e','N'],['4','Sonnenlift',750,'m','N'],
+  ['5','Familienlift-Abfahrt',450,'e','N'],['7','Skiweg Familienlift – Schieferwiese',500,'e','N'],['8','Verbindung Schieferwiese – Sonnenlift',300,'e','N'],['8·P','Verbindung Sonnenlift – Promibahn',500,'e','N',{sid:'8',hide:1}],
+  ['9','Verbindung Promibahn – Familienlift',1300,'e','N'],['10','Ganzeben-Abfahrt',1100,'e','N'],['10a','Ganzeben-Abfahrt (to Steinbachalm)',1200,'e','N'],['11','Alm-Abfahrt',1600,'m','N'],['12','Weißenelf-Abfahrt',800,'e','N']],
+ desc:[['D_TOP','SCH','1'],['SCH','A_TOP','1·L'],['SCH','A_TOP','1·L*0.2 12 1·B*0.3'],['B_TOP','A_TOP','1·B'],
+  ['D_TOP','C_BOT','10a'],['C_TOP','D_TOP','10'],['C_TOP','C_BOT','11'],
+  ['A_TOP','B_BOT','3'],['B_TOP','B_BOT','3a'],['B_TOP','B_BOT','3b 3a*0.4'],
+  ['A_TOP','A_MID','1b 1bR'],['A_TOP','A_MID','1b 1a'],['A_TOP','A_BOT','1c'],
+  ['F_TOP','F_BOT','2'],['E_TOP','E_BOT','4'],['F_TOP','B_BOT','8 8·P'],['E_TOP','B_BOT','8·P'],['F_TOP','A_MID','8 8·P*0.4 9'],['E_TOP','A_MID','8·P*0.4 9'],
+  ['G_TOP','G_BOT','5'],['G_TOP','F_BOT','7']],
+ walks:[['A_MID','F_BOT',3],['F_BOT','A_MID',3],['A_MID','E_BOT',4],['E_BOT','A_MID',4],['A_MID','G_BOT',4],['G_BOT','A_MID',5],['F_BOT','E_BOT',5],['E_BOT','F_BOT',5]]
+}
+};
+let NODES,LIFTS,RUNS,RUN,DESC,WALKS,RESORT='jasna';
+function useResort(id){const R=RESORT_DATA[id]||RESORT_DATA.jasna;RESORT=RESORT_DATA[id]?id:'jasna';NODES=R.nodes;
+  LIFTS=R.lifts.map(a=>Object.assign({id:a[0],name:a[1],from:a[2],to:a[3],len:a[4],k:a[5],ride:a[6]},a[7]||{}));
+  RUNS=R.runs.map(a=>Object.assign({id:a[0],name:a[1],len:a[2],d:a[3],side:a[4]},a[5]||{}));
+  RUN=Object.fromEntries(RUNS.map(r=>[r.id,r]));
+  DESC=R.desc.map(([from,to,s])=>{const parts=s.split(' ').map(x=>{const [id,f]=x.split('*');return {id,f:f?+f:1,len:RUN[id].len}});return {from,to,parts,len:parts.reduce((a,p)=>a+p.f*p.len,0)}});
+  WALKS=R.walks;return RESORT}
+useResort('jasna');
 const sideOf=(a,b)=>NODES[a][2]==='X'?NODES[b][2]:NODES[a][2];
 const tm=s=>{const [h,m]=String(s).split(':').map(Number);return h*60+(m||0)};
 const hm=t=>{t=Math.round(t);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
@@ -193,7 +230,8 @@ const hm=t=>{t=Math.round(t);return String(Math.floor(t/60)).padStart(2,'0')+':'
 //  most: the most distinct km first, then the most km in total; time on lifts doesn't matter
 //  few:  the least time on lifts and long, continuous descents; repeating a good long run is fine
 //  bal:  in between
-const PROFILES={most:{rep:0.5,lw:0,long:0},bal:{rep:0.6,lw:1,long:0.5},few:{rep:0.85,lw:3,long:1.2}};
+// decay: how much each further repeat of the same run is worth (1 = no decay)
+const PROFILES={most:{rep:0.5,lw:0,long:0,decay:0.6},bal:{rep:0.6,lw:1,long:0.5,decay:0.9},few:{rep:0.85,lw:3,long:1.2,decay:1}};
 const profileOf=cfg=>PROFILES[cfg.pri]||(cfg.lw<=0.5?PROFILES.most:cfg.lw>=1.5?PROFILES.few:PROFILES.bal);
 function plan(cfg,st){
   const PR=profileOf(cfg);
@@ -205,7 +243,7 @@ function plan(cfg,st){
   const descs=DESC.filter(d=>sides.includes(sideOf(d.from,d.to))&&d.parts.every(p=>st.runs[p.id]));
   const E={};const add=(n,a)=>(E[n]=E[n]||[]).push(a);
   const mps=cfg.speed*1000/60;
-  for(const l of lifts){const m=cfg.queue+l.ride;add(l.from,{k:'up',l,to:l.to,min:m,lift:m});if(l.k==='g'||l.k==='f')add(l.to,{k:'down',l,to:l.from,min:m,lift:m})}
+  for(const l of lifts){const m=cfg.queue+l.ride;add(l.from,{k:'up',l,to:l.to,min:m,lift:m});if(l.k==='g'||l.k==='f'||l.down)add(l.to,{k:'down',l,to:l.from,min:m,lift:m})}
   for(const d of descs)add(d.from,{k:'ski',d,to:d.to,min:1+d.len/mps});
   for(const w of WALKS)add(w[0],{k:'walk',to:w[1],min:w[2]});
   const can=(a,t)=>a.k==='up'||a.k==='down'?(t>=open&&t+cfg.queue<=close):true;
@@ -218,10 +256,11 @@ function plan(cfg,st){
       done.add(n);
       for(const a of E[n]||[]){if(!can(a,bt))continue;const nt=bt+a.min;if(arr[a.to]===undefined||nt<arr[a.to]){arr[a.to]=nt;prev[a.to]={a,from:n,t:bt}}}}
   }
-  const back=(n,t)=>{const k=n+'|'+Math.round(t*2);if(!memo.has(k))memo.set(k,route(n,t).t);return memo.get(k)};
-  function search(n0,t0,cov0){
+  // rounded up to the next half minute, so a cached answer is never more optimistic than the real one
+  const back=(n,t)=>{const h=Math.ceil(t*2),k=n+'|'+h;if(!memo.has(k))memo.set(k,route(n,h/2).t);return memo.get(k)};
+  function search(n0,t0,cov0,cnt0){
     let best=null;
-    const rec=(n,t,seq,val,rep,lm,cov)=>{
+    const rec=(n,t,seq,val,rep,lm,cov,cnt)=>{
       if(seq.length>=cfg.depth)return;
       const last=seq[seq.length-1];
       for(const a of E[n]||[]){
@@ -229,20 +268,21 @@ function plan(cfg,st){
         if(last&&last.a.l&&a.l===last.a.l)continue;
         if(last&&last.a.k==='walk'&&a.k==='walk')continue;
         const nt=t+a.min;if(nt>end)continue;
-        let v=val,r=rep,c=cov;
-        if(a.k==='ski'){c=Object.assign({},cov);
+        let v=val,r=rep,c=cov,k=cnt;
+        if(a.k==='ski'){c=Object.assign({},cov);k=Object.assign({},cnt);
           // long continuous descents are worth more under "few lifts" (up to +long for a 2 km+ descent)
           const lb=1+PR.long*Math.min(1,a.d.len/2000);
-          for(const p of a.d.parts){const o=c[p.id]||0,f=Math.max(o,p.f);v+=(f-o)*p.len*lb;r+=(p.f-(f-o))*p.len*lb;c[p.id]=f}}
+          // each further repeat of the same run is worth less, so variety wins over lapping one favourite
+          for(const p of a.d.parts){const o=c[p.id]||0,f=Math.max(o,p.f);v+=(f-o)*p.len*lb;r+=(p.f-(f-o))*p.len*lb*Math.pow(PR.decay,k[p.id]||0);c[p.id]=f;k[p.id]=(k[p.id]||0)+p.f}}
         const s2=seq.concat([{a,t}]),lm2=lm+(a.lift||0);
-        if(a.k==='ski'&&back(a.to,nt)<=end){const value=v+PR.rep*r;const sc=value/((nt-t0)+PR.lw*lm2);if(value>0&&(!best||sc>best.sc))best={sc,seq:s2,cov:c,t:nt,n:a.to}}
-        rec(a.to,nt,s2,v,r,lm2,c);
+        if(a.k==='ski'&&back(a.to,nt)<=end){const value=v+PR.rep*r;const sc=value/((nt-t0)+PR.lw*lm2);if(value>0&&(!best||sc>best.sc))best={sc,seq:s2,cov:c,cnt:k,t:nt,n:a.to}}
+        rec(a.to,nt,s2,v,r,lm2,c,k);
       }
     };
-    rec(n0,t0,[],0,0,0,cov0);return best;
+    rec(n0,t0,[],0,0,0,cov0,cnt0);return best;
   }
-  let n=cfg.from||base,t=Math.max(cfg.t0,open),cov=Object.assign({},cfg.cov0||{});const seq=[];
-  for(let i=0;i<(cfg.routeOnly?0:300);i++){const b=search(n,t,cov);if(!b)break;seq.push(...b.seq);cov=b.cov;n=b.n;t=b.t}
+  let n=cfg.from||base,t=Math.max(cfg.t0,open),cov=Object.assign({},cfg.cov0||{});const seq=[];let cnt={};for(const id in cov)cnt[id]=cov[id];
+  for(let i=0;i<(cfg.routeOnly?0:300);i++){const b=search(n,t,cov,cnt);if(!b)break;seq.push(...b.seq);cov=b.cov;cnt=b.cnt;n=b.n;t=b.t}
   const r=route(n,t);if(r.t<Infinity)for(const p of r.path)seq.push({a:p.a,t:p.t});
   // replay for stats
   const c2=Object.assign({},cfg.cov0||{});let uniq=0,tot=0,liftMin=0,skiMin=0;
@@ -260,26 +300,38 @@ function plan(cfg,st){
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const km=m=>(m/1000).toFixed(1).replace(/\.0$/,'');
-const badge=id=>RUN[id]?`<span class="b ${RUN[id].d}">${esc(id)}</span>`:'';
-const lb=id=>`<span class="b l">${esc(id)}</span>`;
+// what the signs say: sections like 1·B or 8·P carry their parent's number, 1bR is the red part of 1b
+const pub=id=>{const r=RUN[id];return r&&r.sid?r.sid:String(id).replace(/^(\d+[a-d]?)R$/,'$1')};
+const lpub=id=>{const l=LIFTS.find(x=>x.id===id);return l&&l.sid?l.sid:id};
+const badge=id=>RUN[id]?`<span class="b ${RUN[id].d}">${esc(pub(id))}</span>`:'';
+const lb=id=>`<span class="b l">${esc(lpub(id))}</span>`;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const TQ=new URLSearchParams(location.search).get('t'),T_LOAD=Date.now();
 const nowMin=()=>{if(TQ&&/^\d\d?:\d\d$/.test(TQ))return tm(TQ)+(Date.now()-T_LOAD)/60000;const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
 
 /* ---------- settings, day state, status ---------- */
-let S=Object.assign({start:'KRU',area:'S',lw:'0.8',t0:'09:30',t1:'15:45',pace:'22',q:'3',over:{lifts:{},runs:{}}},store.get('jp.set',{}));
-const DK='jp.day.'+today();
+const RCFG={
+  jasna:{name:'Jasná',source:'jasna.sk',status:'status.json',geo:'geo.json',center:[48.935,19.59],parks:[['KRU','Krupová (S)'],['BIE','Biela Púť (N)']],area:'S',areas:true,
+    note:'Each stop goes to the best-rated place that fits the route (rating first, travel time second). Kaiserschmarrn isn\'t on any Jasná menu I could check; the Slovak cousin is trhanec or palacinky (pancakes), worth asking for at Kamenná chata or Von Roll.'},
+  stuhleck:{name:'Stuhleck',source:'stuhleck.at',status:'status-stuhleck.json',geo:'geo-stuhleck.json',center:[47.588,15.768],parks:[['B_BOT','P4 Promibahn'],['A_BOT','P1 Stuhleckbahn'],['E_BOT','P2 Sonnenlift']],area:'X',areas:false,
+    note:'Each stop goes to the best-rated place that fits the route (rating first, travel time second). Austrian huts usually serve Kaiserschmarrn, but I couldn\'t check the menus here, so ask at the hut.'}};
+const RES=RCFG[store.get('jp.resort','jasna')]?store.get('jp.resort','jasna'):'jasna',RC=RCFG[RES];useResort(RES);
+const SKEY=RES==='jasna'?'jp.set':'jp.set.'+RES;
+let S=Object.assign({start:RC.parks[0][0],area:RC.area,lw:'0.8',t0:'09:30',t1:'15:45',pace:'22',q:'3',over:{lifts:{},runs:{}}},store.get(SKEY,{}));
+if(!NODES[S.start])S.start=RC.parks[0][0];if(!RC.areas)S.area='X';
+const DK='jp.day.'+(RES==='jasna'?'':RES+'.')+today();
 let D=Object.assign({base:null,ci:0,buckets:{}},store.get(DK,{}));
-const saveS=()=>store.set('jp.set',S),saveD=()=>store.set(DK,D);
+const saveS=()=>store.set(SKEY,S),saveD=()=>store.set(DK,D);
 let OFF={updated:'',open:'08:30',close:'15:30',lifts:{},runs:{}},statAt=0;
-const eff=()=>{const l={},r={};for(const x of LIFTS)l[x.id]=x.id in S.over.lifts?S.over.lifts[x.id]:!!OFF.lifts[x.id];for(const x of RUNS)r[x.id]=x.id in S.over.runs?S.over.runs[x.id]:!!OFF.runs[x.id];return {lifts:l,runs:r,open:OFF.open,close:OFF.close}};
+const offv=(o,x)=>x.id in o?!!o[x.id]:!!o[x.sid||x.id];
+const eff=()=>{const l={},r={};for(const x of LIFTS){const k=x.sid||x.id;l[x.id]=k in S.over.lifts?S.over.lifts[k]:offv(OFF.lifts,x)}for(const x of RUNS){const k=x.sid||x.id;r[x.id]=k in S.over.runs?S.over.runs[k]:offv(OFF.runs,x)}return {lifts:l,runs:r,open:OFF.open,close:OFF.close}};
 async function loadStatus(){
-  try{const r=await fetch('status.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
-    if(d&&d.lifts&&d.runs){OFF={updated:String(d.updated||''),open:/^\d\d:\d\d$/.test(d.open)?d.open:'08:30',close:/^\d\d:\d\d$/.test(d.close)?d.close:'15:30',lifts:d.lifts,runs:d.runs};statAt=Date.now();store.set('jp.status',OFF)}}
-  catch(e){const c=store.get('jp.status',null);if(c)OFF=c}
+  try{const r=await fetch(RC.status+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();
+    if(d&&d.lifts&&d.runs){OFF={updated:String(d.updated||''),open:/^\d\d:\d\d$/.test(d.open)?d.open:'08:30',close:/^\d\d:\d\d$/.test(d.close)?d.close:'15:30',lifts:d.lifts,runs:d.runs};statAt=Date.now();store.set('jp.status.'+RES,OFF)}}
+  catch(e){const c=store.get('jp.status.'+RES,null);if(c)OFF=c}
   const ch=$('cStat');ch.className='chip '+(statAt?'ok':'bad');ch.lastElementChild.textContent=OFF.updated?'Status '+OFF.updated.replace(/^\d+\.\d+\.\d{4}\s*/,''):'No status';
-  $('statNote').textContent=OFF.updated?`Official status from jasna.sk, updated ${OFF.updated}. Switches you change are marked and stay on this phone.`:'Could not load the official status.';
+  $('statNote').textContent=OFF.updated?`Official status from ${RC.source}, updated ${OFF.updated}. Switches you change are marked and stay on this phone.`:'Could not load the official status.';
 }
 
 /* ---------- geometry ---------- */
@@ -291,7 +343,7 @@ function prepLine(pts){const P=pts.map(xy),cum=[0];for(let i=1;i<P.length;i++)cu
 function nearLine(p,L){let bd=Infinity,ba=0;const P=L.P;for(let i=1;i<P.length;i++){const [ax,ay]=P[i-1],[bx,by]=P[i];const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy||1;let t=((p[0]-ax)*dx+(p[1]-ay)*dy)/l2;t=Math.max(0,Math.min(1,t));const d=Math.hypot(p[0]-ax-t*dx,p[1]-ay-t*dy);if(d<bd){bd=d;ba=L.cum[i-1]+t*Math.sqrt(l2)}}return {d:bd,frac:L.len?ba/L.len:0}}
 const FL={},FR={};// lift lines, run lines (arrays)
 async function loadGeo(){
-  try{const r=await fetch('geo.json',{cache:'no-cache'});if(!r.ok)throw 0;GEO=await r.json()}catch(e){GEO=null}
+  try{const r=await fetch(RC.geo,{cache:'no-cache'});if(!r.ok)throw 0;GEO=await r.json()}catch(e){GEO=null}
   if(!GEO)return;
   for(const id in GEO.lifts||{})if(GEO.lifts[id].length>1)FL[id]=prepLine(GEO.lifts[id]);
   for(const id in GEO.runs||{})FR[id]=(GEO.runs[id]||[]).filter(l=>l.length>1).map(prepLine);
@@ -307,7 +359,7 @@ async function loadGeo(){
 /* ---------- huts and bars ---------- */
 // Only casual, ski-boot places: self-service, huts, snack bars and slope-side bars. out = outdoor terrace or seating on the snow.
 // q = our rating 1-10 for the experience (view, atmosphere, food), from resort descriptions and visitor reviews
-const POIS=[
+const POIS_J=[
  {id:'kam',name:'Kamenná chata',node:'CHO',walk:4,drink:9.5,lunch:9,note:'Stone hut just below the summit, 3rd-highest hut in Slovakia. Famous Chopok cake. Short walk from the top station in ski boots.'},
  {id:'rot',out:1,name:'Rotunda',node:'CHO',walk:0,drink:8.5,lunch:8.5,note:'Self-service panoramic restaurant on the summit with a terrace and a 360° view of the Tatras.'},
  {id:'von',name:'Von Roll',node:'LUK',walk:0,drink:8,lunch:9,note:'Slope-side restaurant in the old cable-car station at Luková, fireplace, ski boots welcome; best-rated food on the north side, indoor.'},
@@ -322,6 +374,20 @@ const POIS=[
  {id:'kru',out:1,name:'Krupová après-ski bar',node:'KRU',walk:0,drink:6.5,lunch:0,note:'Sunny bar at the bottom of the A5 gondola, by the car park.'},
  {id:'fis',out:1,name:'FIS bar Záhradky',node:'ZAH',walk:0,drink:6,lunch:0,note:'Quick drinks and panini between runs at Záhradky.'}
 ];
+const POIS_S=[
+ {id:'agh',out:1,name:'Alois-Günther-Haus',node:'C_TOP',walk:3,drink:8.5,lunch:9,note:'Alpine-club hut on the summit (1,782 m) by the Steinbachalmbahn top station: home cooking and the widest panorama on the mountain.'},
+ {id:'stb',out:1,name:'Steinbachalm Sennerhütte',node:'C_BOT',walk:3,drink:8.5,lunch:8.5,note:'Rustic alm hut by the Steinbachalmbahn valley station, at the bottom of the Alm- and Ganzeben-Abfahrt.'},
+ {id:'sch',out:1,name:'Schwaigerhütte',node:'SCH',walk:1,drink:8.5,lunch:8,note:'Hut right on the Stuhleck-Abfahrt: oven potatoes, XXL burgers, homemade pastries and soups.'},
+ {id:'fri',out:1,name:'Friedrichhütte',node:'A_TOP',walk:1,drink:8,lunch:8.5,note:'Hut at the Stuhleckbahn and Weißenelfbahn station: homemade strudel and Käsespätzle.'},
+ {id:'w11',out:1,name:'w11 PanoramaRestaurant',node:'D_TOP',walk:1,drink:8,lunch:7.5,note:'Large panorama restaurant at the Weißenelfbahn top station (1,643 m).'},
+ {id:'igl',out:1,name:'Iglu après-ski bar',node:'E_BOT',walk:4,drink:8,lunch:0,note:'Après bar at Gasthaus Eichtbauer, by the piste near the Sonnenlift.'},
+ {id:'son',out:1,name:'Sonnenalm',node:'E_BOT',walk:1,drink:7,lunch:6.5,note:'Restaurant at the bottom of the Sonnenlift.'},
+ {id:'eic',name:'Gasthaus Eichtbauer',node:'E_BOT',walk:4,drink:6.5,lunch:7,note:'Traditional inn on the piste near the Sonnenlift; indoor.'},
+ {id:'hor',name:'Horvath Schnitzelhaus',node:'F_BOT',walk:2,drink:6.5,lunch:7,note:'Big schnitzel house at the bottom of the Schieferwiese; indoor.'},
+ {id:'tom',out:1,name:'Toms Hütte',node:'A_BOT',walk:3,drink:7,lunch:6.5,note:'Après hut near the Stuhleckbahn valley station and car park P1.'},
+ {id:'kal',out:1,name:'Kaltenbachimbiss',node:'B_BOT',walk:1,drink:6,lunch:5.5,note:'Snack bar at the Promibahn valley station, by car park P4.'}
+];
+const POIS=RES==='stuhleck'?POIS_S:POIS_J;
 const POI=Object.fromEntries(POIS.map(p=>[p.id,p]));
 const STOPS=[{k:'am',type:'drink',label:'Morning drink'},{k:'lunch',type:'lunch',label:'Lunch'},{k:'pm',type:'drink',label:'Afternoon drink'}];
 S.stops=Object.assign({am:{on:true,at:'10:45',min:'40'},lunch:{on:true,at:'12:30',min:'75'},pm:{on:true,at:'14:15',min:'45'}},S.stops||{});
@@ -429,7 +495,10 @@ function hereStart(){
 
 /* ---------- voice guidance ---------- */
 let voice=false,said=new Set(),track=[],wake=null,planId=0;
-const sp=id=>String(id).replace(/^(\d+)([a-d])$/i,(m,n,l)=>n+' '+l.toUpperCase());
+const sp=id=>pub(id).replace(/^(\d+)([a-d])$/i,(m,n,l)=>n+' '+l.toUpperCase());
+const rname=id=>RUN[id].name.split(' – ')[0].split(' (')[0];
+// Jasná signs lifts by code (A5), Stuhleck by name (Promibahn)
+const lname=l=>{if(RES==='jasna')return 'lift '+sp(l.id);const p=l.sid?LIFTS.find(x=>x.id===l.sid):l;return 'the '+p.name};
 const bearing=(a,b)=>(Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI+360)%360;
 const COMPASS=['north','north-east','east','south-east','south','south-west','west','north-west'];
 const compass=b=>COMPASS[Math.round(b/45)%8];
@@ -461,12 +530,12 @@ function inBearing(){if(act.mode==='lift'&&FL[act.id]){const P=FL[act.id].P;retu
 function turnWords(inB,outB){if(outB==null)return '';const c='heading '+compass(outB);if(inB==null)return c;let d=((outB-inB+540)%360)-180;const ad=Math.abs(d);
   const t=ad<25?'straight on':ad<60?(d>0?'bear right':'bear left'):ad<150?(d>0?'turn right':'turn left'):'turn back';return t+', '+c}
 function instr(a,prev){
-  if(a.k==='up')return `take lift ${sp(a.l.id)} up to ${NODES[a.l.to][0]}`;
-  if(a.k==='down')return `ride lift ${sp(a.l.id)} down to ${NODES[a.l.from][0]}`;
+  if(a.k==='up')return `take ${lname(a.l)} up to ${NODES[a.l.to][0]}`;
+  if(a.k==='down')return `ride ${lname(a.l)} down to ${NODES[a.l.from][0]}`;
   if(a.k==='walk')return `walk over to ${NODES[a.to][0]}`;
   if(a.k==='stop')return `stop for ${a.type==='lunch'?'lunch':'a drink'} at ${a.poi.name}`;
   const main=a.d.parts.filter(p=>p.f>=0.5);const r=(main[0]||a.d.parts[0]).id;
-  return `${prev&&prev.k==='ski'?'continue onto':'ski'} run ${sp(r)}, ${RUN[r].name.split(' – ')[0]}, to ${NODES[a.d.to][0]}`;
+  return `${prev&&prev.k==='ski'?'continue onto':'ski'} run ${sp(r)}, ${rname(r)}, to ${NODES[a.d.to][0]}`;
 }
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 // Where does the line I'm on (L) meet the next leg? Returns the junction point ahead of me, or null.
@@ -486,6 +555,8 @@ function voiceTick(){
   if(act.mode==='at'&&act.node===node){
     if(cur.a.k==='stop')say(`You've reached ${cur.a.poi.name}. Enjoy! Tap finished when you're ready to ski on.`,k+':arr');
     else{const pk=planId+':'+(i-1)+':';if([...said].some(x=>x.startsWith(pk)&&/:near$|:top$/.test(x)))return;
+      const tag=(cur.a.k==='ski'?'run '+sp((cur.a.d.parts.find(p=>p.f>=0.5)||cur.a.d.parts[0]).id)+',':cur.a.l?lname(cur.a.l)+' ':'').toLowerCase();
+      if(tag&&[...recent].some(([t,at])=>Date.now()-at<180000&&t.includes(tag)))return;
       const tw=cur.a.k==='ski'?turnWords(inBearing(),outBearing(node,cur.a)):'';say(cap(instr(cur.a,st[i-1]&&st[i-1].a))+(tw?', '+tw:'')+'.',k+':start')}
     return;
   }
@@ -498,7 +569,7 @@ function voiceTick(){
   if(act.mode==='run'&&pos){
     // next leg: the next run inside this same descent, else the next step
     let leg=null,legText='';
-    if(cur.a.k==='ski'){const j=cur.a.d.parts.findIndex(p=>p.id===act.id);if(j>=0&&j<cur.a.d.parts.length-1){const id=cur.a.d.parts[j+1].id;leg={k:'run',id};legText=`turn onto run ${sp(id)}, ${RUN[id].name.split(' – ')[0]}`}}
+    if(cur.a.k==='ski'){const j=cur.a.d.parts.findIndex(p=>p.id===act.id);if(j>=0&&j<cur.a.d.parts.length-1){const id=cur.a.d.parts[j+1].id;leg={k:'run',id};legText=`turn onto run ${sp(id)}, ${rname(id)}`}}
     if(!leg){const a=nx.a;legText=instr(a,cur.a);leg=a.k==='ski'?{k:'run',id:a.d.parts[0].id}:a.k==='up'||a.k==='down'?{k:'lift',id:a.l.id}:{k:'node',node:stepFrom(a)}}
     if(leg.k==='run'&&leg.id===act.id)return;
     let J=act.L?junction(act.L,act.frac,leg):null;
@@ -519,7 +590,7 @@ $('nBig').addEventListener('click',()=>{const cur=P&&P.steps[D.ci];if(!cur)retur
 let map=null,LG={},meM=null,meC=null,planL=null;
 function initMap(){
   if(!window.L){$('map').textContent='Map could not load (no connection?). The plan below still works.';$('map').style.padding='60px 16px';return}
-  map=L.map('map',{zoomControl:false,attributionControl:true}).setView([48.935,19.59],13);
+  map=L.map('map',{zoomControl:false,attributionControl:true}).setView(RC.center,13);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(map);
   L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png',{maxZoom:18,opacity:.55,attribution:'© OpenSnowMap'}).addTo(map);
   planL=L.layerGroup().addTo(map);
@@ -571,7 +642,7 @@ function render(){
   }
   const offEl=$('off');
   if(act.mode!=='none'&&!onPlan()&&!(cur&&cur.a.k==='stop')){offEl.style.display='block';offEl.textContent=`You're on ${act.mode==='lift'?'lift '+act.id:'run '+act.id}, which isn't the next step. Tap “Re-plan from here” to get a new route from where you are.`}
-  else if(S.area!=='N'&&!e.lifts.A2){offEl.style.display='block';offEl.textContent='A2 Kosodrevina – Chopok is closed: the south summit is out of reach.'}
+  else if(RES==='jasna'&&S.area!=='N'&&!e.lifts.A2){offEl.style.display='block';offEl.textContent='A2 Kosodrevina – Chopok is closed: the south summit is out of reach.'}
   else if(!D.now&&Date.now()-autoMsgAt>60000)offEl.style.display='none';
   let where='Locating…';
   if(act.mode==='at')where='At '+NODES[act.node][0];else if(act.mode==='lift')where='On lift '+act.id+' · '+Math.round(act.frac*100)+'%';else if(act.mode==='run')where='On run '+act.id+' '+RUN[act.id].name;else if(act.mode==='off')where=Math.round(act.d)+' m from '+NODES[act.node][0];
@@ -591,13 +662,18 @@ function render(){
 function cols(){
   const st=eff();
   const row=(kind,x,label)=>`<label class="tg"><input type="checkbox" data-k="${kind}" data-id="${esc(x.id)}" ${st[kind][x.id]?'checked':''}>${kind==='runs'?badge(x.id):lb(x.id)}<span class="n">${esc(label)}</span>${x.id in S.over[kind]?'<em>changed</em>':''}</label>`;
-  const side=s=>`<div><h3>${s==='S'?'South':'North'} lifts</h3>${LIFTS.filter(l=>NODES[l.from][2]===s).map(l=>row('lifts',l,l.name)).join('')}<h3>${s==='S'?'South':'North'} runs</h3>${RUNS.filter(r=>r.side===s).map(r=>row('runs',r,r.name+' · '+km(r.len)+' km')).join('')}</div>`;
-  $('cols').innerHTML=side('S')+side('N');
+  const nm=s=>RC.areas?(s==='S'?'South ':'North '):'';
+  const side=s=>`<div><h3>${nm(s)}lifts</h3>${LIFTS.filter(l=>!l.hide&&NODES[l.from][2]===s).map(l=>row('lifts',l,l.name)).join('')}</div><div><h3>${nm(s)}runs</h3>${RUNS.filter(r=>!r.hide&&r.side===s).map(r=>row('runs',r,r.name+' · '+km(r.len)+' km')).join('')}</div>`;
+  $('cols').innerHTML=RC.areas?side('S')+side('N'):side('N');
 }
 
 /* ---------- events ---------- */
 function seg(id,key){const el=$(id);const sync=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;sync();saveS();settingsChanged()});sync()}
 function settingsChanged(){if(D.base||nowMin()>tm(S.t0)){const h=hereStart();if(h&&pos){D.base={from:h.from,t0:h.t0,cov0:covFrac(),via:act.mode+act.id};D.ci=0}}replan();drawNet()}
+$('sStart').innerHTML=RC.parks.map(([v,t])=>`<button data-v="${v}">${esc(t)}</button>`).join('');
+if(!RC.areas)$('fArea').style.display='none';
+$('stopNote').textContent=RC.note;
+document.querySelectorAll('#sRes button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===RES);b.addEventListener('click',()=>{if(b.dataset.v===RES)return;store.set('jp.resort',b.dataset.v);location.reload()})});
 seg('sStart','start');seg('sArea','area');seg('sLw','lw');
 ['t0','t1','pace','q'].forEach(id=>{$(id).value=S[id];$(id).addEventListener('change',()=>{S[id]=$(id).value;saveS();if(id==='t0'&&!D.base){replan();return}settingsChanged()})});
 $('bRe').addEventListener('click',()=>{const h=hereStart();if(!h){$('off').style.display='block';$('off').textContent=act.mode==='off'?'You are more than 3 km from the resort, so there is nothing to re-plan from yet. Use test mode in Settings to try it.':'No position yet. Allow location access, or turn on test mode in Settings and tap the map.';return}

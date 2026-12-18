@@ -1,8 +1,8 @@
-# Jasná run planner
+# Ski Assist
 
-A phone web app for skiing Jasná Nízke Tatry (Mt Chopok, Slovakia). It plans the order of lifts and runs that skis the most open pistes with the least time on lifts, with planned stops for drinks and lunch at the best-rated huts, follows you by GPS, re-plans automatically when you run early, late or off the route, and has *Beer now* / *Lunch now* buttons.
+A phone web app for a day's skiing at **Jasná Nízke Tatry** (Mt Chopok, Slovakia) or **Stuhleck** (Semmering, Austria); switch between them at the top of the screen. It plans the order of lifts and runs that skis the most open pistes with the least time on lifts, with planned stops for drinks and lunch at the best-rated huts, follows you by GPS, re-plans automatically when you run early, late or off the route, and has *Beer now* / *Lunch now* buttons.
 
-**Voice guidance** (🔊 button): spoken only at decision points, driven by GPS: the instruction at each lift or junction (with turn direction from the lift or run geometry), "arriving at…" near the top of each lift, a heads-up about 200 m before the end of a run when you need to turn off or take a lift, a notice when the plan changes, and arrival at a food or drink stop. Straight-on continuations and progress along a run are not announced. Tap the big instruction to hear it again. The screen is kept awake while voice is on.
+**Voice guidance** (🔊 button): spoken only at decision points, driven by GPS: the instruction at each lift or junction (with turn direction from the lift or run geometry), "arriving at…" near the top of each lift, a heads-up about 300 m before any junction where you need to turn off onto another run (also halfway down a run) or take a lift, then a short "now" as you reach it, a notice when the plan changes, and arrival at a food or drink stop. Straight-on continuations and progress along a run are not announced. At Jasná lifts are spoken by code ("lift A5"), at Stuhleck by name ("the Promibahn"). Tap the big instruction to hear it again. The screen is kept awake while voice is on.
 
 To try it at home: add `?t=10:30` to the address to fake the clock, then turn on *Test mode* in Settings and tap the map to move.
 
@@ -13,8 +13,8 @@ Open it at **https://garaypeter.github.io/jasna-planner/** and use *Add to Home 
 | File | What it does |
 |---|---|
 | `index.html` | The app (built from `app.src.html` + `engine.js`). |
-| `status.json` | Official lift and run status, refreshed every 15 minutes (07:00–16:45) from jasna.sk by GitHub Actions. |
-| `geo.json` | Lift and piste lines from OpenStreetMap, refreshed weekly. Used for the map and GPS matching. |
+| `status.json`, `status-stuhleck.json` | Official lift and run status, refreshed every 15 minutes (07:00–16:45) from jasna.sk and stuhleck.at by GitHub Actions. |
+| `geo.json`, `geo-stuhleck.json` | Lift and piste lines from OpenStreetMap (Jasná refreshed weekly; Stuhleck built by `scripts/build_geo_stuhleck.py` from `data/stuhleck-osm.json`). Used for the map, GPS matching and junction prompts. |
 | `scripts/update_status.py` | Reads the lifts-and-slopes table on jasna.sk. |
 | `scripts/build_geo.py` | Downloads lift and piste geometry from the Overpass API and matches it to lift codes and run numbers. |
 | `.github/workflows/update.yml` | The schedule. Run it by hand from the Actions tab ("Run workflow"). |

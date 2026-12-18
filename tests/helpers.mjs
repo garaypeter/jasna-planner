@@ -8,6 +8,8 @@ const SCRIPT = HTML.match(/<script>\n\{[\s\S]*?\n\}\n<\/script>/)[0].replace(/^<
 const PAGE = HTML.replace(/<script[\s\S]*?<\/script>/g, '');
 export const STATUS = JSON.parse(readFileSync(new URL('status.json', root)));
 export const GEO = JSON.parse(readFileSync(new URL('geo.json', root)));
+export const STATUS_STU = JSON.parse(readFileSync(new URL('status-stuhleck.json', root)));
+export const GEO_STU = JSON.parse(readFileSync(new URL('geo-stuhleck.json', root)));
 export const allOpen = () => ({ ...STATUS, open: '08:30', close: '15:30', updated: '18.12.2026 08:00', lifts: Object.fromEntries(Object.keys(STATUS.lifts).map(k => [k, true])), runs: Object.fromEntries(Object.keys(STATUS.runs).map(k => [k, true])) });
 
 const wins = new Set();
@@ -21,6 +23,8 @@ export async function loadApp({ t = '09:00', status = allOpen(), statusFails = f
     u = String(u);
     if (u.startsWith('status.json')) return statusFails ? { ok: false, status: 500, json: async () => ({}) } : { ok: true, json: async () => structuredClone(status) };
     if (u.startsWith('geo.json')) return { ok: true, json: async () => structuredClone(GEO) };
+    if (u.startsWith('status-stuhleck.json')) return { ok: true, json: async () => structuredClone(STATUS_STU) };
+    if (u.startsWith('geo-stuhleck.json')) return { ok: true, json: async () => structuredClone(GEO_STU) };
     throw new Error('unexpected fetch ' + u);
   };
   let gpsCb = null;

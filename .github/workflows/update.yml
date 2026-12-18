@@ -2,7 +2,7 @@ name: Update lift status and map data
 
 on:
   schedule:
-    - cron: "*/15 6-15 * * *"   # every 15 min, 07:00–16:45 Slovak winter time
+    - cron: "*/15 6-15 * * *"   # every 15 min, 07:00–16:45 Central European time (Jasná and Stuhleck)
     - cron: "20 4 * * 1"        # Mondays: refresh map geometry from OpenStreetMap
   workflow_dispatch:
     inputs:
@@ -40,6 +40,11 @@ jobs:
           pip install --quiet playwright==1.49.1
           python scripts/update_status.py --browser
 
+      - name: Lift and slope status from stuhleck.at
+        timeout-minutes: 4
+        continue-on-error: true
+        run: python scripts/update_status_stuhleck.py
+
       - name: Map geometry from OpenStreetMap
         if: ${{ github.event_name == 'push' || inputs.geo || github.event.schedule == '20 4 * * 1' || hashFiles('geo.json') == '' }}
         timeout-minutes: 4
@@ -50,7 +55,7 @@ jobs:
         run: |
           git config user.name "jasna-planner bot"
           git config user.email "actions@users.noreply.github.com"
-          git add status.json geo.json 2>/dev/null || true
+          git add status.json status-stuhleck.json geo.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
           git commit -m "Update status $(date -u +%Y-%m-%dT%H:%MZ)"
           git push
