@@ -12,6 +12,7 @@
 	},
 	"packageClassList": [
 		"BackgroundGeolocation",
-		"TextToSpeechPlugin"
+		"TextToSpeechPlugin",
+		"LocalNotificationsPlugin"
 	]
 }

@@ -172,6 +172,7 @@ ol li.phase{display:block;text-align:center;font-weight:700;font-size:14px;color
 <div class="f"><label for="q">Lift queues</label><select id="q"><option value="1">Short (1 min)</option><option value="3" selected>Normal (3 min)</option><option value="6">Busy (6 min)</option></select></div>
 <div class="f"><label>Priority</label><div class="seg" id="sLw"><button data-v="0.3">Most km</button><button data-v="0.8">Balanced</button><button data-v="2">Fewer lifts</button></div><p class="note" style="margin:6px 0 0">The plan always skis every open run once first, starting high up while the snow is fresh, and keeps away from the valley lifts at the morning rush. Priority decides how it gets around: Most km ignores lift time; Fewer lifts prefers long continuous descents and the least time on lifts.</p></div>
 </div>
+<label class="tg" id="watchRow" hidden><input type="checkbox" id="watch"> Send prompts to my Apple Watch (as notifications)</label>
 <p class="note">Changing a setting re-plans from your current spot.</p>
 </section>
 <section class="sec"><h3>Start the day with</h3>
@@ -453,10 +454,17 @@ const bearing=(a,b)=>(Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI+360)%360;
 const COMPASS=['north','north-east','east','south-east','south','south-west','west','north-west'];
 const compass=b=>COMPASS[Math.round(b/45)%8];
 const recent=new Map();
+// iPhone app: every prompt is also a notification, which iOS hands to the Apple Watch while the phone is locked.
+// The watch only shows it (and taps your wrist); GPS and planning stay on the phone.
+let noteId=1;
+function watchNote(text){const LN=plug('LocalNotifications');if(!LN||S.watch===false)return;
+  LN.schedule({notifications:[{id:noteId++,title:'Ski Assist',body:text,threadIdentifier:'guidance'}]}).catch(()=>{})}
+function watchSetup(){const LN=plug('LocalNotifications');if(!LN)return;LN.requestPermissions().catch(()=>{})}
 function say(text,key){
   if(key){if(said.has(key))return;said.add(key)}
   const core=text.replace(/^Change of plan: /,'').toLowerCase();for(const [t,at] of recent)if(Date.now()-at<180000&&(t===core||t.includes(core.replace(/\.$/,''))))return;recent.set(core,Date.now());
   $('vLast').textContent='🔊 '+text;
+  watchNote(text);
   if(!voice)return;
   const TTS=plug('TextToSpeech');
   if(TTS){TTS.stop().catch(()=>{}).finally(()=>TTS.speak({text,lang:'en-GB',rate:1,category:'playback',queueStrategy:0}).catch(()=>{}));return}
@@ -699,6 +707,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet.classList.con
 const swipe=(el,dir,fn)=>{let x0=null,y0=0;el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY},{passive:true});
   el.addEventListener('touchend',e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>70&&Math.abs(dy)<50&&Math.sign(dx)===dir)fn()},{passive:true})};
 swipe($('top'),-1,openSheet);swipe(sheet,1,closeSheet);
+if(NATIVE){$('watchRow').hidden=false;$('watch').checked=S.watch!==false;$('watch').addEventListener('change',e=>{S.watch=e.target.checked;saveS();if(S.watch)watchSetup()});if(S.watch!==false)watchSetup()}
 $('till').checked=!!S.till;$('t1').disabled=!!S.till;$('till').addEventListener('change',e=>{S.till=e.target.checked;$('t1').disabled=S.till;saveS();settingsChanged()});
 ['t0','t1','pace','q','warm'].forEach(id=>{$(id).value=S[id];$(id).addEventListener('change',()=>{S[id]=$(id).value;saveS();if(id==='t0'&&!D.base){replan();return}settingsChanged()})});
 $('bRe').addEventListener('click',()=>{const h=hereStart();if(!h){$('off').style.display='block';$('off').textContent=act.mode==='off'?'You are more than 3 km from the resort, so there is nothing to re-plan from yet. Use test mode in Settings to try it.':'No position yet. Allow location access, or turn on test mode in Settings and tap the map.';return}

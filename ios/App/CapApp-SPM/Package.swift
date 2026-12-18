@@ -13,7 +13,8 @@ let package = Package(
     dependencies: [
         .package(name: "capacitor-ios", path: "../../vendor/capacitor-ios"),
         .package(name: "CapacitorCommunityBackgroundGeolocation", path: "../../vendor/background-geolocation"),
-        .package(name: "CapacitorCommunityTextToSpeech", path: "../../vendor/text-to-speech")
+        .package(name: "CapacitorCommunityTextToSpeech", path: "../../vendor/text-to-speech"),
+        .package(name: "CapacitorLocalNotifications", path: "../../vendor/local-notifications")
     ],
     targets: [
         .target(
@@ -21,7 +22,8 @@ let package = Package(
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-ios"),
                 .product(name: "CapacitorCommunityBackgroundGeolocation", package: "CapacitorCommunityBackgroundGeolocation"),
-                .product(name: "CapacitorCommunityTextToSpeech", package: "CapacitorCommunityTextToSpeech")
+                .product(name: "CapacitorCommunityTextToSpeech", package: "CapacitorCommunityTextToSpeech"),
+                .product(name: "CapacitorLocalNotifications", package: "CapacitorLocalNotifications")
             ]
         )
     ]
