@@ -9,7 +9,7 @@ const skip = !process.env.LIVE && 'set LIVE=1 to run against the live site';
 
 describe('live status', { skip }, () => {
   test('published status.json is fresh during lift hours and well-formed', async () => {
-    const r = await fetch('https://garaypeter.github.io/jasna-planner/status.json?t=' + Date.now());
+    const r = await fetch('https://garaypeter.github.io/ski-assist/status.json?t=' + Date.now());
     assert.equal(r.status, 200);
     const s = await r.json();
     assert.match(s.open, /^\d\d:\d\d$/); assert.match(s.close, /^\d\d:\d\d$/);

@@ -17,7 +17,7 @@ def osm():
     for _ in range(2):
         for ep in EP:
             try:
-                req = urllib.request.Request(ep, data=body, headers={"User-Agent": "jasna-planner/1.0 (github.com/garaypeter/jasna-planner)"})
+                req = urllib.request.Request(ep, data=body, headers={"User-Agent": "ski-assist/1.0 (github.com/garaypeter/ski-assist)"})
                 with urllib.request.urlopen(req, timeout=150) as r:
                     return json.load(r)
             except Exception as e:

@@ -55,7 +55,7 @@ def fetch():
     for attempt in range(2):
         for ep in ENDPOINTS:
             try:
-                req = urllib.request.Request(ep, data=body, headers={"User-Agent": "jasna-planner/1.0 (github.com/garaypeter/jasna-planner)", "Accept": "application/json"})
+                req = urllib.request.Request(ep, data=body, headers={"User-Agent": "ski-assist/1.0 (github.com/garaypeter/ski-assist)", "Accept": "application/json"})
                 with urllib.request.urlopen(req, timeout=120) as r:
                     raw = r.read()
                 return json.loads(raw)

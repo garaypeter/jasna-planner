@@ -1,5 +1,5 @@
 {
-  "name": "jasna-planner",
+  "name": "ski-assist",
   "private": true,
   "scripts": {
     "build": "node scripts/build.js",

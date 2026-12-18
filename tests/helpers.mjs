@@ -16,7 +16,7 @@ const wins = new Set();
 export const closeAll = () => { for (const w of wins) w.close(); wins.clear(); };
 
 export async function loadApp({ t = '09:00', status = allOpen(), statusFails = false, storage = {}, gps = true } = {}) {
-  const dom = new JSDOM(PAGE, { url: `https://garaypeter.github.io/jasna-planner/?t=${t}`, runScripts: 'outside-only', pretendToBeVisual: true });
+  const dom = new JSDOM(PAGE, { url: `https://garaypeter.github.io/ski-assist/?t=${t}`, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window; wins.add(w);
   for (const [k, v] of Object.entries(storage)) w.localStorage.setItem(k, JSON.stringify(v));
   w.fetch = async u => {

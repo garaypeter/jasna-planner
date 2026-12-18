@@ -52,7 +52,7 @@ class Rows(HTMLParser):
 
 def get_html(browser):
     if not browser:
-        req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0 (jasna-planner status bot)", "Accept-Language": "en"})
+        req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0 (ski-assist status bot)", "Accept-Language": "en"})
         with urllib.request.urlopen(req, timeout=40) as r:
             return r.read().decode("utf-8", "replace")
     from playwright.sync_api import sync_playwright

@@ -6,7 +6,7 @@ A phone web app for a day's skiing at **Jasná Nízke Tatry** (Mt Chopok, Slovak
 
 To try it at home: add `?t=10:30` to the address to fake the clock, then turn on *Test mode* in Settings and tap the map to move.
 
-Open it at **https://garaypeter.github.io/jasna-planner/** and use *Add to Home Screen* to install it.
+Open it at **https://garaypeter.github.io/ski-assist/** and use *Add to Home Screen* to install it.
 
 ## How it works
 
