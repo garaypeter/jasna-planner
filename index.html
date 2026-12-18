@@ -304,6 +304,7 @@ const km=m=>(m/1000).toFixed(1).replace(/\.0$/,'');
 const pub=id=>{const r=RUN[id];return r&&r.sid?r.sid:String(id).replace(/^(\d+[a-d]?)R$/,'$1')};
 const lpub=id=>{const l=LIFTS.find(x=>x.id===id);return l&&l.sid?l.sid:id};
 const badge=id=>RUN[id]?`<span class="b ${RUN[id].d}">${esc(pub(id))}</span>`:'';
+const badges=parts=>parts.filter((p,i)=>i===0||pub(p.id)!==pub(parts[i-1].id)).map(p=>badge(p.id)).join('');
 const lb=id=>`<span class="b l">${esc(lpub(id))}</span>`;
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
@@ -624,7 +625,7 @@ function stepTitle(a){
   if(a.k==='down')return `Ride ${lb(a.l.id)} down to ${esc(NODES[a.l.from][0])}`;
   if(a.k==='walk')return `Walk to ${esc(NODES[a.to][0])}`;
   if(a.k==='stop')return `${a.type==='lunch'?'🍽 Lunch':'🍺 Drink'} at ${esc(a.poi.name)}`;
-  return `Ski ${a.d.parts.map(p=>badge(p.id)).join('')} to ${esc(NODES[a.d.to][0])}`;
+  return `Ski ${badges(a.d.parts)} to ${esc(NODES[a.d.to][0])}`;
 }
 function render(){
   if(!P)return;const st=P.steps,cur=st[D.ci],nx=st[D.ci+1];
@@ -656,7 +657,7 @@ function render(){
     if(!fresh&&g&&g.rep&&g.sig===sig(c)){g.n++;g.end=c.st[c.st.length-1].s.end;g.m+=m;g.last=c.st[c.st.length-1].i}else grp.push({rep:!fresh,sig:sig(c),n:1,c,end:c.st[c.st.length-1].s.end,m,last:c.st[c.st.length-1].i})}
   const li=({s,i})=>{const a=s.a;const cls=i<D.ci?'done':i===D.ci?'cur':'';const d=a.k==='stop'?`<span class="d" style="color:var(--mut)">${a.forced?'open-ended':a.min+' min'}</span>`:a.k==='ski'?(s.nw>50?`<span class="d new">+${km(s.nw)} km</span>`:`<span class="d">${km(s.all)} km</span>`):`<span class="d" style="color:var(--mut)">${Math.round(a.min)} min</span>`;
     return `<li class="${cls}${a.k==='stop'?' stop':''}" data-i="${i}"><time>${hm(s.t)}</time><span class="t">${stepTitle(a)}${a.k==='stop'?`<span class="s">${esc(a.poi.note)}</span>`:''}</span>${d}</li>`};
-  $('steps').innerHTML=grp.map(g=>g.rep?`<li class="lap ${g.last<D.ci?'done':''}"><time>${hm(g.c.st[0].s.t)}</time><span class="t">Repeat lap${g.n>1?' ×'+g.n:''}<span class="s">${g.c.st.map(({s})=>s.a.k==='ski'?s.a.d.parts.map(p=>badge(p.id)).join(''):s.a.l?lb(s.a.l.id):'walk').join(' ')}</span><span class="s">${hm(g.c.st[0].s.t)}–${hm(g.end)}</span></span><span class="d">${km(g.m)} km</span></li>`:g.c.st.map(li).join('')).join('')||'<li><span></span><span class="t">No plan</span></li>';
+  $('steps').innerHTML=grp.map(g=>g.rep?`<li class="lap ${g.last<D.ci?'done':''}"><time>${hm(g.c.st[0].s.t)}</time><span class="t">Repeat lap${g.n>1?' ×'+g.n:''}<span class="s">${g.c.st.map(({s})=>s.a.k==='ski'?s.badges(a.d.parts):s.a.l?lb(s.a.l.id):'walk').join(' ')}</span><span class="s">${hm(g.c.st[0].s.t)}–${hm(g.end)}</span></span><span class="d">${km(g.m)} km</span></li>`:g.c.st.map(li).join('')).join('')||'<li><span></span><span class="t">No plan</span></li>';
   drawPlan();
 }
 function cols(){
