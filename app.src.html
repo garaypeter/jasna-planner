@@ -234,11 +234,12 @@ const RES=RCFG[store.get('jp.resort','jasna')]?store.get('jp.resort','jasna'):'j
 const SKEY=RES==='jasna'?'jp.set':'jp.set.'+RES;
 let S=Object.assign({start:RC.parks[0][0],area:RC.area,lw:'0.8',t0:'09:30',t1:'15:45',pace:'22',q:'3',over:{lifts:{},runs:{}},fav:[],first:[],warm:'30'},store.get(SKEY,{}));
 // Preset link, e.g. ?resort=stuhleck&park=A_BOT&first=8,9,3a,3,11,10&open=3a: applied once, then removed from the address.
-if(UQ.has('first')||UQ.has('park')||UQ.has('open')){
-  if(UQ.has('first'))S.first=UQ.get('first').split(',').filter(id=>RUNS.some(r=>r.id===id));
+if(UQ.has('first')||UQ.has('park')||UQ.has('open')||UQ.has('start')){
+  if(UQ.has('first'))S.first=UQ.get('first').split(',').filter(x=>RUNS.some(r=>r.id===x.split('@')[0]));
+  if(/^\d\d:\d\d$/.test(UQ.get('start')||''))S.t0=UQ.get('start');
   if(UQ.get('park')&&RC.parks.some(p=>p[0]===UQ.get('park')))S.start=UQ.get('park');
   if(UQ.get('open')){S.over=S.over||{lifts:{},runs:{}};for(const id of UQ.get('open').split(','))if(RUNS.some(r=>r.id===id))S.over.runs[id]=true}
-  store.set(SKEY,S);for(const k of ['resort','first','park','open'])UQ.delete(k);history.replaceState(null,'',location.pathname+(UQ.toString()?'?'+UQ:'')+location.hash)}
+  store.set(SKEY,S);for(const k of ['resort','first','park','open','start'])UQ.delete(k);history.replaceState(null,'',location.pathname+(UQ.toString()?'?'+UQ:'')+location.hash)}
 if(!NODES[S.start])S.start=RC.parks[0][0];if(!RC.areas)S.area='X';
 const DK='jp.day.'+(RES==='jasna'?'':RES+'.')+today();
 let D=Object.assign({base:null,ci:0,buckets:{}},store.get(DK,{}));
@@ -603,9 +604,9 @@ function cols(){
   $('cols').innerHTML=RC.areas?side('S')+side('N'):side('N');favUI();firstUI();
 }
 
-function firstUI(){const st=eff(),f=S.first||[];
-  $('firstUI').innerHTML=RUNS.filter(r=>!r.hide&&(st.runs[r.id]||f.includes(r.id))).map(r=>{const k=f.indexOf(r.id);return `<button data-first="${esc(r.id)}" aria-pressed="${k>=0}" title="${esc(r.name)}">${k>=0?`<i>${k+1}</i>`:''}${badge(r.id)}<span>${esc(r.name)}${st.runs[r.id]?'':' (closed)'}</span></button>`}).join('');$('firstClr').hidden=!f.length}
-$('firstUI').addEventListener('click',e=>{const b=e.target.closest('button[data-first]');if(!b)return;const id=b.dataset.first,f=(S.first||[]).slice(),k=f.indexOf(id);k>=0?f.splice(k,1):f.push(id);S.first=f;saveS();firstUI();settingsChanged()});
+function firstUI(){const st=eff(),F=S.first||[],f=F.map(x=>x.split('@')[0]);
+  $('firstUI').innerHTML=RUNS.filter(r=>!r.hide&&(st.runs[r.id]||f.includes(r.id))).map(r=>{const k=f.indexOf(r.id);return `<button data-first="${esc(r.id)}" aria-pressed="${k>=0}" title="${esc(r.name)}">${k>=0?`<i>${k+1}</i>`:''}${badge(r.id)}<span>${esc(r.name)}${k>=0&&F[k].includes('@')?' · start by '+esc(F[k].split('@')[1]):''}${st.runs[r.id]?'':' (closed)'}</span></button>`}).join('');$('firstClr').hidden=!f.length}
+$('firstUI').addEventListener('click',e=>{const b=e.target.closest('button[data-first]');if(!b)return;const id=b.dataset.first,f=(S.first||[]).slice(),k=f.findIndex(x=>x.split('@')[0]===id);k>=0?f.splice(k,1):f.push(id);S.first=f;saveS();firstUI();settingsChanged()});
 $('firstClr').addEventListener('click',()=>{S.first=[];saveS();firstUI();settingsChanged()});
 function favUI(){const st=eff();const f=new Set(S.fav||[]);
   $('favUI').innerHTML=RUNS.filter(r=>!r.hide&&(st.runs[r.id]||f.has(r.id))).map(r=>`<button data-fav="${esc(r.id)}" aria-pressed="${f.has(r.id)}" title="${esc(r.name)}">${badge(r.id)}<span>${esc(r.name)}</span></button>`).join('')||'<p class="note">No runs open.</p>'}

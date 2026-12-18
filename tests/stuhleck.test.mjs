@@ -64,3 +64,18 @@ describe('Start the day with chosen runs', () => {
     assert.ok(r.home, 'still back at the car');
   });
 });
+
+describe('A deadline on an opening run', () => {
+  const s = JSON.parse(JSON.stringify(STATUS_STU)); s.runs['3a'] = true;
+  const run = t0 => { E.useResort('stuhleck'); return E.plan({ start: 'A_BOT', area: 'X', speed: 22, queue: 3, lw: 0.8, depth: 5, t0: E.tm(t0), end: E.tm('15:45'), first: ['8', '9', '3a', '3', '11@10:30', '10'], warm: 30 }, statusFor(s)); };
+  const at11 = r => r.steps.find(x => x.a.k === 'ski' && x.a.d.parts.some(p => p.id === '11'));
+  for (const t0 of ['08:45', '09:00', '09:30', '09:45']) test(`starting ${t0}: run 11 starts by 10:30 if at all possible`, () => {
+    const r = run(t0), s11 = at11(r);
+    assert.ok(s11, '11 is skied');
+    if (t0 <= '09:30') assert.ok(s11.t <= E.tm('10:30'), `11 at ${E.hm(s11.t)}`);
+  });
+  test('with an early start nothing is dropped: 3 comes before 11', () => {
+    const r = run('08:45'), i3 = r.steps.findIndex(x => x.a.k === 'ski' && x.a.d.parts.some(p => p.id === '3'));
+    assert.ok(i3 >= 0 && i3 < r.steps.indexOf(at11(r)));
+  });
+});

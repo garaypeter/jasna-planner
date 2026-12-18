@@ -164,23 +164,35 @@ function plan(cfg,st){
       const sc=nw*altB(d,ta)/(nt-t0);if(!best||sc>best.sc)best={sc,d,ski,ta,nt}}
     if(!best)return null;
     const seq=pathTo(D0,n0,best.d.from).map(p=>({a:p.a,t:p.t}));seq.push({a:best.ski,t:best.ta});
-    const c=Object.assign({},cov0),k=Object.assign({},cnt0);for(const p of best.d.parts){c[p.id]=Math.max(c[p.id]||0,p.f);k[p.id]=(k[p.id]||0)+p.f}
+    const c=Object.assign({},cov0),k=Object.assign({},cnt0);for(const x of seq)if(x.a.k==='ski')for(const p of x.a.d.parts){c[p.id]=Math.max(c[p.id]||0,p.f);k[p.id]=(k[p.id]||0)+p.f}
     return {seq,cov:c,cnt:k,t:best.nt,n:best.d.to};
   }
   let n=cfg.from||base,t=Math.max(cfg.t0,open),cov=Object.assign({},cfg.cov0||{});const seq=[];let cnt={};for(const id in cov)cnt[id]=cov[id];
   // The skier's own opening runs, in order: go and ski each one that is open and not skied yet.
-  const firstQ=(cfg.first||[]).filter(id=>descs.some(d=>d.parts.some(p=>p.id===id)));
+  // An entry may carry a deadline, "11@10:40": start that run by then, dropping earlier openers if needed.
+  const BY={};const firstQ=(cfg.first||[]).map(x=>{const [id,by]=String(x).split('@');if(by)BY[id]=tm(by);return id}).filter(id=>descs.some(d=>d.parts.some(p=>p.id===id)));
+  const startOf=(D0,id)=>{let m=Infinity;for(const d of descs)if(d.parts.some(p=>p.id===id)&&D0.arr[d.from]!==undefined)m=Math.min(m,D0.arr[d.from]);return m};
   function goFirst(n0,t0,cov0,cnt0){
     while(firstQ.length&&(cov0[firstQ[0]]||0)>=0.9)firstQ.shift();
-    if(!firstQ.length)return null;const id=firstQ[0],D0=dij(n0,t0);let best=null;
+    if(!firstQ.length)return null;
+    // the next run with a deadline: if doing firstQ[0] first would miss it, skip firstQ[0] (it can come after)
+    const k=firstQ.findIndex(id=>BY[id]!==undefined&&(cov0[id]||0)<0.9);
+    if(k>0){const head=firstQ.shift();const b=goFirst1(n0,t0,cov0,cnt0,head);
+      const late=!b||startOf(dij(b.n,b.t),firstQ[k-1])>BY[firstQ[k-1]];
+      if(!late)return b;if(!b&&!firstQ.length)return null;
+      // put it back after the deadline run
+      firstQ.splice(k,0,head);return goFirst(n0,t0,cov0,cnt0)}
+    return goFirst1(n0,t0,cov0,cnt0,firstQ.shift())||goFirst(n0,t0,cov0,cnt0);
+  }
+  function goFirst1(n0,t0,cov0,cnt0,id){
+    const D0=dij(n0,t0);let best=null;
     for(const d of descs){const p=d.parts.find(x=>x.id===id);if(!p)continue;const ta=D0.arr[d.from];if(ta===undefined)continue;
       const ski=E[d.from].find(a=>a.d===d);if(!ski||!can(ski,ta))continue;const nt=ta+ski.min;if(nt>end||back(d.to,nt)>end)continue;
       // the most of the wanted run, then the next wanted runs on the way, then the quickest
-      const nx=firstQ.slice(1);const sc=p.f*1000+d.parts.filter(x=>nx.includes(x.id)).length*100-nt;if(!best||sc>best.sc)best={sc,d,ski,ta,nt}}
-    if(!best){firstQ.shift();return goFirst(n0,t0,cov0,cnt0)}
-    firstQ.shift();
+      const nx=firstQ;const sc=p.f*1000+d.parts.filter(x=>nx.includes(x.id)).length*100-nt;if(!best||sc>best.sc)best={sc,d,ski,ta,nt}}
+    if(!best)return null;
     const seq=pathTo(D0,n0,best.d.from).map(p=>({a:p.a,t:p.t}));seq.push({a:best.ski,t:best.ta});
-    const c=Object.assign({},cov0),k=Object.assign({},cnt0);for(const p of best.d.parts){c[p.id]=Math.max(c[p.id]||0,p.f);k[p.id]=(k[p.id]||0)+p.f}
+    const c=Object.assign({},cov0),k=Object.assign({},cnt0);for(const x of seq)if(x.a.k==='ski')for(const p of x.a.d.parts){c[p.id]=Math.max(c[p.id]||0,p.f);k[p.id]=(k[p.id]||0)+p.f}
     return {seq,cov:c,cnt:k,t:best.nt,n:best.d.to};
   }
   let phase=cfg.phase||'new',switchAt=null;
