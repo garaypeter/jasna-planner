@@ -111,4 +111,4 @@ function plan(cfg,st){
   return {E,steps,uniq,tot,liftMin,skiMin,start:Math.max(cfg.t0,open),finish:seq.length?steps[steps.length-1].end:null,home:r.t<Infinity,availM,avail:[...avail],cov:c2,base,ends:n};
 }
 /* ENGINE END */
-if(typeof module!=='undefined')module.exports={plan,NODES,LIFTS,RUNS,DESC,PROFILES,hm,tm};
+if(typeof module!=='undefined')module.exports={plan,NODES,LIFTS,RUNS,DESC,WALKS,PROFILES,hm,tm};
