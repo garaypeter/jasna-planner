@@ -371,13 +371,13 @@ function locate(p,acc){
   const thr=Math.max(35,Math.min(acc||0,80));
   let lift=null,run=null;
   for(const id in FL){const r=nearLine(p,FL[id]);if(r.d<thr&&(!lift||r.d<lift.d))lift={id,...r}}
-  for(const id in FR)for(const L of FR[id]){const r=nearLine(p,L);if(r.d<thr&&(!run||r.d<run.d))run={id,...r}}
+  for(const id in FR)for(const L of FR[id]){const r=nearLine(p,L);if(r.d<thr&&(!run||r.d<run.d))run={id,...r,L}}
   let riding=false;
   if(lift){const prev=lastLiftAlong[lift.id];riding=prev!==undefined&&lift.frac-prev.f>0.015&&Date.now()-prev.t<120000;lastLiftAlong[lift.id]={f:lift.frac,t:Date.now()}}
   if(lift&&riding)act={mode:'lift',id:lift.id,frac:lift.frac};   // moving along a lift beats being near a station
   else if(ad<90)act={mode:'at',node:at,d:ad};
   else if(lift&&(!run||lift.d+10<run.d))act={mode:'lift',id:lift.id,frac:lift.frac};
-  else if(run)act={mode:'run',id:run.id,frac:run.frac};
+  else if(run)act={mode:'run',id:run.id,frac:run.frac,L:run.L};
   else act={mode:'off',node:at,d:ad};
   // On a lift line that also runs along a piste, one fix can't tell riding from skiing: wait for the next fix
   // Mid-way along a lift line, one fix can't tell riding from skiing or standing nearby: wait for the next fix
@@ -469,23 +469,47 @@ function instr(a,prev){
   return `${prev&&prev.k==='ski'?'continue onto':'ski'} run ${sp(r)}, ${RUN[r].name.split(' – ')[0]}, to ${NODES[a.d.to][0]}`;
 }
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+// Where does the line I'm on (L) meet the next leg? Returns the junction point ahead of me, or null.
+function junction(L,fracNow,leg){
+  let cands=[];
+  if(leg.k==='run'){for(const M of FR[leg.id]||[])M.P.forEach((q,i)=>{const r=nearLine(q,L);if(r.d<45)cands.push({q,f:r.frac,M,i})})}
+  else if(leg.k==='lift'&&FL[leg.id])cands=[{q:FL[leg.id].P[0],f:nearLine(FL[leg.id].P[0],L).frac}];
+  else if(leg.k==='node'&&NC[leg.node])cands=[{q:NC[leg.node],f:nearLine(NC[leg.node],L).frac}];
+  cands=cands.filter(c=>c.f>fracNow-0.01).sort((a,b)=>a.f-b.f);
+  return cands[0]||null;
+}
+function legOut(J){if(!J||!J.M)return null;const P=J.M.P;let acc=0,q=P[P.length-1];for(let i=J.i+1;i<P.length;i++){acc+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(acc>=100){q=P[i];break}}if(q===P[J.i])return null;return bearing(P[J.i],q)}
 function voiceTick(){
   if(!P||!P.steps.length)return;const st=P.steps,i=D.ci,cur=st[i],nx=st[i+1];if(!cur)return;const k=planId+':'+i;
   const node=stepFrom(cur.a);
   // at the start of the current step
   if(act.mode==='at'&&act.node===node){
     if(cur.a.k==='stop')say(`You've reached ${cur.a.poi.name}. Enjoy! Tap finished when you're ready to ski on.`,k+':arr');
-    else say(cap(instr(cur.a,st[i-1]&&st[i-1].a))+(turnWords(inBearing(),outBearing(node,cur.a))?', '+turnWords(inBearing(),outBearing(node,cur.a)):'')+'.',k+':start');
+    else{const pk=planId+':'+(i-1)+':';if([...said].some(x=>x.startsWith(pk)&&/:near$|:top$/.test(x)))return;
+      const tw=cur.a.k==='ski'?turnWords(inBearing(),outBearing(node,cur.a)):'';say(cap(instr(cur.a,st[i-1]&&st[i-1].a))+(tw?', '+tw:'')+'.',k+':start')}
     return;
   }
   if(!nx)return;
   const end=cur.a.k==='up'?cur.a.l.to:cur.a.k==='down'?cur.a.l.from:cur.a.k==='ski'?cur.a.d.to:null;if(!end)return;
   const onCur=(act.mode==='lift'&&cur.a.l&&cur.a.l.id===act.id)||(act.mode==='run'&&cur.a.k==='ski'&&cur.a.d.parts.some(p=>p.id===act.id));
   if(!onCur)return;
-  const tw=turnWords(cur.a.l?inBearing():inBearing(),outBearing(end,nx.a));
+  const tw=nx.a.k==='ski'?turnWords(inBearing(),outBearing(end,nx.a)):'';
   if(act.mode==='lift'&&act.frac>0.75){say(`Arriving at ${NODES[end][0]}. Then ${instr(nx.a,cur.a)}${tw?', '+tw:''}.`,k+':top');return}
-  if(act.mode==='run'&&NC[end]&&pos){const d=Math.hypot(pos.p[0]-NC[end][0],pos.p[1]-NC[end][1]);
-    if(d<220){if(nx.a.k==='ski'&&/^straight on/.test(tw))return;const m=Math.max(50,Math.round(d/50)*50);say(`In about ${m} metres, at ${NODES[end][0]}, ${instr(nx.a,cur.a)}${tw?', '+tw:''}.`,k+':near')}}
+  if(act.mode==='run'&&pos){
+    // next leg: the next run inside this same descent, else the next step
+    let leg=null,legText='';
+    if(cur.a.k==='ski'){const j=cur.a.d.parts.findIndex(p=>p.id===act.id);if(j>=0&&j<cur.a.d.parts.length-1){const id=cur.a.d.parts[j+1].id;leg={k:'run',id};legText=`turn onto run ${sp(id)}, ${RUN[id].name.split(' – ')[0]}`}}
+    if(!leg){const a=nx.a;legText=instr(a,cur.a);leg=a.k==='ski'?{k:'run',id:a.d.parts[0].id}:a.k==='up'||a.k==='down'?{k:'lift',id:a.l.id}:{k:'node',node:stepFrom(a)}}
+    if(leg.k==='run'&&leg.id===act.id)return;
+    let J=act.L?junction(act.L,act.frac,leg):null;
+    let q=J?J.q:(NC[end]||null);if(!q)return;
+    const d=Math.hypot(pos.p[0]-q[0],pos.p[1]-q[1]);
+    const tw=leg.k==='lift'||leg.k==='node'?'':turnWords(inBearing(),J&&J.M?legOut(J):outBearing(end,nx.a));
+    const straight=/^straight on/.test(tw),lk=k+':'+(leg.id||leg.node);
+    if(leg.k==='run'&&straight&&J)return;
+    if(d<=300&&d>90)say(`In about ${Math.max(50,Math.round(d/50)*50)} metres, ${legText}${tw?', '+tw:''}.`,lk+':near');
+    else if(d<=90){if(!said.has(lk+':near'))say(`${cap(legText)}${tw?', '+tw:''}.`,lk+':near');else say(`${tw&&!straight?cap(tw.split(',')[0])+' now':'Now'}: ${legText}.`,lk+':now')}
+  }
 }
 $('bVoice').addEventListener('click',e=>{voice=!voice;const b=e.currentTarget;b.setAttribute('aria-pressed',voice);b.textContent=voice?'🔊 Voice on':'🔇 Voice off';store.set('jp.voice',voice);keepAwake(voice);
   if(voice){said.clear();said.add(planId+':'+D.ci+':start');const cur=P&&P.steps[D.ci];say('Voice guidance on.'+(cur?' '+cap(instr(cur.a,P.steps[D.ci-1]&&P.steps[D.ci-1].a))+'.':''))}else if(window.speechSynthesis)speechSynthesis.cancel()});
@@ -600,6 +624,7 @@ $('steps').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');
 $('cols').addEventListener('change',e=>{const i=e.target;if(!i.dataset.k)return;const k=i.dataset.k,id=i.dataset.id;const off=!!(k==='lifts'?OFF.lifts[id]:OFF.runs[id]);if(i.checked===off)delete S.over[k][id];else S.over[k][id]=i.checked;saveS();cols();settingsChanged()});
 $('reset').addEventListener('click',()=>{S.over={lifts:{},runs:{}};saveS();cols();settingsChanged()});
 
+if(/[?&]debug/.test(location.search))window.__jp={get P(){return P},get D(){return D},get act(){return act}};
 const READY=(async()=>{
   initMap();
   await loadStatus();cols();replan();
